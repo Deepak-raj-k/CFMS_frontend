@@ -1,0 +1,157 @@
+
+FRONTEND APPLICATION ANALYSIS REPORT
+====================================
+
+1. PROJECT OVERVIEW
+-------------------
+This is a React-based web application (Vite ecosystem) designed for "VoiceOps" - an enterprise voice agent management platform. It features a robust Role-Based Access Control (RBAC) system, multi-level routing (Platform Admin vs Organization vs Voice Ops), and integration with external Voice AI services (Retell AI).
+
+2. DIRECTORY STRUCTURE
+----------------------
+src/
+├── components/       # Reusable UI components (Layout, Common widgets like Table, Modal, Button)
+├── context/          # Global State (AuthContext, ToastContext)
+├── pages/            # Application Screens/Views
+│   ├── admin/        # Administrative & Platform screens
+│   ├── auth/         # Authentication screens (SignIn, SignUp)
+│   └── ...           # Core feature screens (Dashboard, VoiceAgents, etc.)
+├── routes/           # Routing configuration (AppRoutes.jsx)
+└── services/         # API Service layers (Axios configuration + Feature-specific modules)
+
+3. SCREEN INVENTORY & FUNCTIONALITY
+-----------------------------------
+
+A. AUTHENTICATION MODULE
+------------------------
+1. Sign In
+   - File: src/pages/auth/SignIn.jsx
+   - Route: /signin
+   - Functionality: User login via email/password.
+   - API: POST /api/auth/login-email
+
+2. Sign Up
+   - File: src/pages/auth/SignUp.jsx
+   - Route: /signup
+   - Functionality: New user registration.
+   - API: POST /api/auth/create-user
+
+3. Forgot Password
+   - File: src/pages/auth/ForgotPassword.jsx
+   - Route: /forgot-password
+   - Functionality: Password recovery flow.
+
+B. VOICE OPERATIONS MODULE
+--------------------------
+4. Voice Agents
+   - File: src/pages/VoiceAgents.jsx
+   - Route: /voice/agents
+   - Functionality: 
+     - Lists all voice agents.
+     - "Create Agent" Modal: Input event details, selecting voice, defining prompts.
+   - APIs:
+     - GET /api/agents (List agents)
+     - POST /api/retell/generate (Generate new agent via Retell AI)
+
+5. Call Logs
+   - File: src/pages/CallLogs.jsx
+   - Route: /voice/calls
+   - Functionality: Display history of calls made/received by agents.
+   - API: GET /api/calls
+
+6. Analytics / Reports
+   - File: src/pages/Analytics.jsx
+   - Route: /voice/reports
+   - Functionality: Visual metrics (Call Duration, Success Rate, Sentiment).
+   - Note: Currently utilizes static/mock data for visualization.
+
+C. PLATFORM ADMIN MODULE
+------------------------
+7. Platform Dashboard
+   - File: src/pages/Dashboard.jsx
+   - Route: /platform/dashboard, /org/dashboard
+   - Functionality: High-level statistics and overview.
+
+8. User Management
+   - File: src/pages/admin/Users.jsx
+   - Route: /platform/users, /org/users
+   - Functionality: List, create, and manage platform users.
+   - API: GET /api/users
+
+9. Role Management
+   - File: src/pages/admin/Roles.jsx
+   - Route: /platform/roles
+   - Functionality: Define user roles (e.g., Admin, Manager).
+   - APIs:
+     - GET /api/roles
+     - POST /api/roles
+
+10. Permission Management
+    - File: src/pages/admin/RolePermissions.jsx
+    - Route: /platform/permissions
+    - Functionality: Assign specific screens and actions to Roles (RBAC).
+    - APIs:
+      - GET /api/menu-creator/:roleId (Fetch current permissions)
+      - POST /api/roles/:roleId (Save new permissions)
+      - GET /api/menu-modules, /api/menu-screens (Fetch resources)
+
+11. System Logs
+    - File: src/pages/admin/SystemLogs.jsx
+    - Route: /platform/logs
+    - Functionality: Audit trail of system activities with pagination.
+    - API: GET /api/audit-logs?userId=...
+
+12. Organization Management
+    - File: src/pages/admin/Organizations.jsx
+    - Route: /platform/organizations
+    - Functionality: Admin view to manage client organizations.
+    - Note: Currently uses local state/mock data for demonstration.
+
+13. Subscription Plans
+    - File: src/pages/admin/SubscriptionPlans.jsx
+    - Route: /platform/subscription-plans
+    - Functionality: Admin view to define pricing tiers.
+
+D. ORGANIZATION MODULE
+----------------------
+14. My Subscription
+    - File: src/pages/MySubscription.jsx
+    - Route: /org/subscription
+    - Functionality: Client view of their current plan, usage limits, and billing history.
+    - Note: Mock data used for display.
+
+E. UTILITY SCREENS
+------------------
+15. Settings
+    - File: src/pages/Settings.jsx
+    - Route: /settings
+    - Functionality: App preferences (Notifications, Language, Theme).
+
+4. API SERVICE LAYER
+--------------------
+The application follows a Service-Repository pattern in `src/services/`:
+
+1. api.js
+   - Base Axios instance.
+   - Handles JWT Token injection (Interceptors).
+   - Manages Token Refresh logic on 401 errors.
+
+2. auth.api.js
+   - login: POST /auth/login-email
+   - getProfile: GET /auth/profile
+   - createUser: POST /auth/create-user
+
+3. agent.api.js
+   - getAgents: GET /agents
+   - getCalls: GET /calls
+   - getStats: GET /stats
+
+4. rbac.api.js
+   - getMenuByRole: GET /menu-creator/:roleId
+   - various admin CRUD endpoints for Roles/Modules/Screens.
+
+5. logs.api.js
+   - getAuditLogs: GET /audit-logs
+
+6. retell.api.js
+   - generateAgent: POST /retell/generate
+

@@ -5,7 +5,7 @@ import PageContainer from '../components/layout/PageContainer';
 import Badge from '../components/common/Badge';
 import Button from '../components/common/Button';
 import Table from '../components/common/Table';
-import { mockApi } from '../services/api';
+import { agentApi } from '../services/agent.api';
 
 const AgentDetails = () => {
   const { id } = useParams();
@@ -15,8 +15,11 @@ const AgentDetails = () => {
   const [activeTab, setActiveTab] = useState('configuration');
 
   useEffect(() => {
-    mockApi.getAgent(id).then(data => {
+    agentApi.getAgent(id).then(data => {
         setAgent(data);
+        setLoading(false);
+    }).catch(err => {
+        console.error(err);
         setLoading(false);
     });
   }, [id]);

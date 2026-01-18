@@ -1,42 +1,26 @@
-// Mock Auth API Service
+
+import api from './api';
 
 export const authApi = {
-    login: (email, password) => {
-        return new Promise((resolve, reject) => {
-            setTimeout(() => {
-                // Mock Credentials
-                if (email === 'admin@voiceadmin.com' && password === 'admin123') {
-                    resolve({
-                        user: { id: '1', name: 'Admin User', email },
-                        token: 'mock-jwt-token-12345'
-                    });
-                } else {
-                    reject({ message: 'Invalid credentials. Try admin@voiceadmin.com / admin123' });
-                }
-            }, 1000);
-        });
+    login: async (email, password) => {
+        // Backend expects POST /api/auth/login
+        // Adjust payload strictly to what backend expects. usually { email, password }
+        const response = await api.post('/auth/login-email', { email, password });
+        return response;
     },
 
-    register: (data) => {
-        return new Promise((resolve, reject) => {
-            setTimeout(() => {
-                if (data.email === 'exist@test.com') {
-                    reject({ message: 'Email already exists' });
-                } else {
-                    resolve({
-                        user: { id: '2', ...data },
-                        token: 'mock-jwt-token'
-                    });
-                }
-            }, 1500);
-        });
+    getProfile: async () => {
+        // Backend expects GET /api/auth/profile
+        const response = await api.get('/auth/profile');
+        return response;
     },
 
-    forgotPassword: (email) => {
-        return new Promise((resolve) => {
-            setTimeout(() => {
-                resolve({ message: 'If an account exists, a reset email has been sent.' });
-            }, 1000);
-        });
-    }
+    createUser: async (userData) => {
+        // POST /api/auth/create-user
+        const response = await api.post('/auth/create-user', userData);
+        return response;
+    },
+
+    // Keep legacy method names if compatible or necessary, but main flows use above
+    // The UI currently calls `login`.
 };

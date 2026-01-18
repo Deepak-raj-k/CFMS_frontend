@@ -4,7 +4,7 @@ import PageContainer from '../components/layout/PageContainer';
 import Table from '../components/common/Table';
 import Modal from '../components/common/Modal';
 import Button from '../components/common/Button';
-import { mockApi } from '../services/api';
+import { agentApi } from '../services/agent.api';
 
 const Conversations = () => {
   const [conversations, setConversations] = useState([]);
@@ -13,14 +13,20 @@ const Conversations = () => {
   const [selectedConversation, setSelectedConversation] = useState(null);
 
   useEffect(() => {
-    Promise.all([mockApi.getConversations(), mockApi.getCalls()]).then(([convs, callsData]) => {
-        // Enrich conversations with call data
-        const enriched = convs.map(c => {
-            const call = callsData.find(call => call.id === c.callId);
-            return { ...c, ...call }; // Merge call details
+    Promise.all([agentApi.getConversations(), agentApi.getCalls()])
+      .then(([convs, callsData]) => {
+        // Enriched logic needs to fail gracefully if callsData is null/empty
+        const callsMap = callsData || [];
+        const enriched = (convs || []).map(c => {
+            const call = callsMap.find(call => call.id === c.callId);
+            return { ...c, ...(call || {}) }; 
         });
         setConversations(enriched);
-        setCalls(callsData);
+        setCalls(callsMap);
+        setLoading(false);
+    }).catch(err => {
+        console.error(err);
+        setConversations([]);
         setLoading(false);
     });
   }, []);

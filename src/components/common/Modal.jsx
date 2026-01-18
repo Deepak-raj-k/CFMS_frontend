@@ -23,6 +23,8 @@ const Modal = ({ isOpen, onClose, title, children, footer, size = 'md' }) => {
     md: 'max-w-lg',
     lg: 'max-w-2xl',
     xl: 'max-w-4xl',
+    '2xl': 'max-w-6xl',
+    '3xl': 'max-w-[1400px]',
   };
 
   return (
@@ -33,8 +35,8 @@ const Modal = ({ isOpen, onClose, title, children, footer, size = 'md' }) => {
         onClick={onClose}
       />
 
-      {/* Panel */}
-      <div className={`relative w-full ${sizes[size]} transform overflow-hidden rounded-xl bg-white text-left shadow-xl transition-all sm:my-8 flex flex-col max-h-[90vh]`}>
+      {/* Panel with overflow-visible to show dropdowns */}
+      <div className={`relative w-full ${sizes[size]} transform rounded-xl bg-white text-left shadow-xl transition-all sm:my-8 flex flex-col`}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
           <h3 className="text-lg font-semibold text-gray-900 leading-6">
             {title}
@@ -47,7 +49,7 @@ const Modal = ({ isOpen, onClose, title, children, footer, size = 'md' }) => {
           </button>
         </div>
         
-        <div className="px-6 py-4 overflow-y-auto">
+        <div className="px-6 py-4">
           {children}
         </div>
 

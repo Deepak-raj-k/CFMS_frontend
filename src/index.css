@@ -2,19 +2,25 @@
 @import "tailwindcss";
 
 @theme {
-  --color-primary: #3b82f6;          /* Blue 500 */
-  --color-primary-dark: #2563eb;     /* Blue 600 */
-  --color-secondary: #64748b;        /* Slate 500 */
-  --color-background: #f8fafc;       /* Slate 50 */
-  --color-surface: #ffffff;
-  
+  --color-primary: #673DE6;
+  --color-primary-hover: #5A34D1;
+  --color-background: #F5F6FA;
+  --color-surface: #FFFFFF;
+  --color-sidebar: #0F172A;
+  --color-border: #E5E7EB;
+  --color-text-primary: #111827;
+  --color-text-secondary: #6B7280;
+  --color-success: #16A34A;
+  --color-warning: #F59E0B;
+  --color-error: #DC2626;
+
   --font-sans: "Inter", system-ui, sans-serif;
 }
 
 body {
   font-family: var(--font-sans);
   background-color: var(--color-background);
-  color: #0f172a; /* Slate 900 */
+  color: var(--color-text-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

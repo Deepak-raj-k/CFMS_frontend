@@ -5,10 +5,11 @@ import AuthLayout from '../../components/auth/AuthLayout';
 import Input from '../../components/common/Input';
 import Button from '../../components/common/Button';
 import PasswordInput from '../../components/auth/PasswordInput';
-import { authApi } from '../../services/auth.api';
+import { useAuth } from '../../context/AuthContext';
 
 const SignIn = () => {
   const navigate = useNavigate();
+  const { login } = useAuth();
   const [formData, setFormData] = useState({ email: '', password: '', rememberMe: false });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
@@ -28,9 +29,7 @@ const SignIn = () => {
     setError('');
 
     try {
-        const response = await authApi.login(formData.email, formData.password);
-        localStorage.setItem('auth_token', response.token);
-        localStorage.setItem('user', JSON.stringify(response.user));
+        await login(formData.email, formData.password);
         navigate('/'); 
     } catch (err) {
         setError(err.message || 'Failed to sign in');
@@ -46,18 +45,7 @@ const SignIn = () => {
     >
       <form className="space-y-6" onSubmit={handleSubmit}>
          {/* Demo Credentials Alert */}
-        <div className="rounded-md bg-blue-50 p-4 border border-blue-100 flex gap-3">
-            <Info className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
-            <div className="text-sm text-blue-800">
-                <p className="font-medium mb-1">Demo Credentials:</p>
-                <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-                    <span className="text-blue-600">Email:</span>
-                    <code className="font-mono bg-blue-100/50 px-1 rounded">admin@voiceadmin.com</code>
-                    <span className="text-blue-600">Pass:</span>
-                    <code className="font-mono bg-blue-100/50 px-1 rounded">admin123</code>
-                </div>
-            </div>
-        </div>
+
 
         {error && (
             <div className="rounded-md bg-red-50 p-3 border border-red-200 text-sm text-red-600 animate-in fade-in slide-in-from-top-2">

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Mic2 } from 'lucide-react';
+import voLogo from '../../assets/VO_img.png';
 
 const AuthLayout = ({ children, title, subtitle }) => {
   return (
@@ -13,11 +13,12 @@ const AuthLayout = ({ children, title, subtitle }) => {
              <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-full h-full bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-10"></div>
         </div>
         
-        <div className="relative z-10 flex items-center gap-3">
-             <div className="bg-white/10 backdrop-blur-sm p-2.5 rounded-xl border border-white/10 shadow-lg">
-                <Mic2 className="w-6 h-6 text-white" />
-            </div>
-            <span className="text-xl font-semibold tracking-tight">VoiceAdmin</span>
+        <div className="relative z-10 flex items-center gap-4">
+             {/* Logo Image & Text */}
+             <div className="h-12 w-12 rounded-xl bg-white backdrop-blur-sm p-2 flex items-center justify-center border border-white/10 shadow-lg">
+                <img src={voLogo} alt="VoiceOps" className="w-full h-full object-contain" />
+             </div>
+             <span className="text-2xl font-bold tracking-tight text-white">VoiceOps</span>
         </div>
 
         <div className="relative z-10 max-w-xl">
@@ -31,7 +32,7 @@ const AuthLayout = ({ children, title, subtitle }) => {
         </div>
 
         <div className="relative z-10 text-sm text-slate-500 font-medium">
-            © 2024 VoiceAdmin Enterprise
+            © 2024 VoiceOps Enterprise
         </div>
       </div>
 
@@ -40,10 +41,11 @@ const AuthLayout = ({ children, title, subtitle }) => {
         <div className="mx-auto w-full max-w-sm lg:max-w-md">
             
             {/* Mobile Logo */}
-            <div className="mb-10 lg:hidden flex justify-center">
-                 <div className="bg-blue-600 p-3 rounded-xl shadow-lg shadow-blue-600/20">
-                    <Mic2 className="w-8 h-8 text-white" />
+            <div className="mb-10 lg:hidden flex flex-col items-center gap-3">
+                 <div className="h-14 w-14 rounded-xl bg-blue-600 p-3 shadow-lg shadow-blue-600/20 flex items-center justify-center">
+                    <img src={voLogo} alt="VoiceOps" className="w-full h-full object-contain brightness-0 invert" />
                 </div>
+                <span className="text-2xl font-bold text-slate-900">VoiceOps</span>
             </div>
             
             <div className="text-center lg:text-left mb-10">

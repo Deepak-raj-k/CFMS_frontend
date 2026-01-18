@@ -1,0 +1,58 @@
+
+PLATFORM SETTINGS SCREEN ANALYSIS
+=================================
+
+Overview:
+The Platform Settings screen (`src/pages/admin/PlatformSettings.jsx`) acts as the central configuration hub for Super Admins. It is designed to control global system behaviors, security policies, and branding without involving business-specific data.
+
+Structure & Sections:
+---------------------
+
+1. GENERAL SETTINGS
+   - Purpose: Define platform identity and localization.
+   - Fields:
+     - Platform Name (Input): e.g., "VoiceOps Enterprise".
+     - Support Email (Input): Contact point for system support.
+     - Default Timezone (Select): Dropdown for system-wide timezone (UTC, EST, PST, etc.).
+     - Platform Logo (Upload): UI for uploading/changing the system logo (Drag-and-drop style area).
+
+2. SECURITY POLICIES
+   - Purpose: Enforce authentication constraints and password rules.
+   - Fields:
+     - Min Password Length (Number Input): Defines minimum character count.
+     - Session Timeout (Number Input): Duration in minutes before auto-logout.
+     - Max Login Attempts (Number Input): Brute-force protection threshold.
+     - Require Special Characters (Toggle): Enforces complexity (!@#$).
+     - Require Numbers (Toggle): Enforces numeric complexity.
+     - Enable Password Login (Toggle): Master switch for standard email/pass auth.
+
+3. AUTHENTICATION PROVIDERS
+   - Purpose: Manage third-party login integrations and access control.
+   - Fields:
+     - Email/Password Auth (Toggle): Duplicate control for visibility/flow.
+     - Google Sign-In (Toggle): Enables SSO via Google.
+     - Google Client ID (Input): Field for the OAuth Client ID (visible only if Google Auth is enabled).
+     - Allowed Email Domains (Textarea): Whitelist for registration (e.g., "company.com").
+
+4. EMAIL & SMTP
+   - Purpose: Configure system outgoing email appearance.
+   - Fields:
+     - From Email Address (Input): e.g., "noreply@voiceops.com".
+     - From Name (Input): Sender name.
+     - Email Footer Text (Input): Standard footer for all system emails.
+     - Test Email Configuration (Button): Action to verify settings.
+
+5. SYSTEM NOTIFICATIONS
+   - Purpose: Manage alert thresholds and channels.
+   - Fields:
+     - Low Credit Alert Threshold (Range Slider): Percentage (5-50%) to trigger admin alerts.
+     - Enable System Notifications (Toggle): In-app bells/toasts.
+     - Enable Email Notifications (Toggle): Critical functionality alerts via email.
+
+Technical Implementation:
+- State Management: Uses multiple `useState` hooks (`general`, `security`, `auth`, `email`, `notifications`) to group related settings.
+- Components Used: 
+  - `PageContainer`: Main layout wrapper.
+  - `SettingsSection`: Reusable wrapper for each block with Icon/Title.
+  - `Input`, `Select`, `Toggle`, `Button`: Common UI elements from `src/components/common/`.
+- Functionality: Currently uses a mock `handleSave` function with a timeout and toast notification.

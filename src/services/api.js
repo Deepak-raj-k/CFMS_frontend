@@ -1,47 +1,77 @@
-// Mock API Service
-import { v4 as uuidv4 } from 'uuid'; // Need to install uuid or just use Math.random for now if strict on packages. 
-// Request said "no external UI frameworks", didn't forbid utility libs. But to be safe I'll use a simple generator.
 
-const generateId = () => Math.random().toString(36).substr(2, 9);
+import axios from 'axios';
 
-const MOCK_AGENTS = [
-    { id: '1', name: 'Customer Support Bot', status: 'Active', language: 'en-US', voice: 'Neural-1', greeting: 'Hello, how can I help you?', created: '2024-01-15T10:00:00Z' },
-    { id: '2', name: 'Sales Associate', status: 'Inactive', language: 'en-US', voice: 'Neural-2', greeting: 'Hi! Interested in our products?', created: '2024-02-01T14:30:00Z' },
-];
+// Default base URL for NestJS backend
+export const API_URL = 'http://localhost:3054/api';
 
-const MOCK_CALLS = [
-    { id: '101', agent: 'Customer Support Bot', callerId: '+15550101', duration: '2m 30s', status: 'Completed', timestamp: '2024-03-10T09:15:00Z' },
-    { id: '102', agent: 'Sales Associate', callerId: '+15550102', duration: '0m 45s', status: 'Missed', timestamp: '2024-03-10T09:45:00Z' },
-    { id: '103', agent: 'Customer Support Bot', callerId: '+15550103', duration: '5m 12s', status: 'Completed', timestamp: '2024-03-10T10:00:00Z' },
-];
-
-const MOCK_CONVERSATIONS = [
-    { id: '201', callId: '101', transcript: "Agent: Hello... \nUser: Hi, I have an issue..." },
-    { id: '202', callId: '103', transcript: "Agent: Hello... \nUser: Refund please..." },
-];
-
-export const mockApi = {
-    getAgents: () => Promise.resolve([...MOCK_AGENTS]),
-    getAgent: (id) => Promise.resolve(MOCK_AGENTS.find(a => a.id === id)),
-    createAgent: (data) => {
-        const newAgent = { ...data, id: generateId(), created: new Date().toISOString(), status: data.enabled ? 'Active' : 'Inactive' };
-        MOCK_AGENTS.push(newAgent); // In-memory persistence
-        return Promise.resolve(newAgent);
+const api = axios.create({
+    baseURL: API_URL,
+    headers: {
+        'Content-Type': 'application/json',
     },
-    updateAgent: (id, data) => {
-        const index = MOCK_AGENTS.findIndex(a => a.id === id);
-        if (index !== -1) {
-            MOCK_AGENTS[index] = { ...MOCK_AGENTS[index], ...data };
-            return Promise.resolve(MOCK_AGENTS[index]);
+});
+
+// Request Interceptor: Attach Token
+api.interceptors.request.use(
+    (config) => {
+        const token = localStorage.getItem('auth_token');
+        if (token) {
+            config.headers['Authorization'] = `Bearer ${token}`;
         }
-        return Promise.reject('Agent not found');
+        return config;
     },
-    getCalls: () => Promise.resolve([...MOCK_CALLS]),
-    getConversations: () => Promise.resolve([...MOCK_CONVERSATIONS]),
-    getStats: () => Promise.resolve({
-        totalAgents: MOCK_AGENTS.length,
-        activeCalls: 2, // dynamic mock
-        totalCalls: MOCK_CALLS.length,
-        errors: 1
-    })
-};
+    (error) => {
+        return Promise.reject(error);
+    }
+);
+
+// Response Interceptor: Handle Errors (e.g., 401 Unauthorized)
+api.interceptors.response.use(
+    (response) => {
+        return response.data;
+    },
+    async (error) => {
+        const originalRequest = error.config;
+
+        // If error is 401 and we haven't tried to refresh yet
+        if (error.response && error.response.status === 401 && !originalRequest._retry) {
+            originalRequest._retry = true;
+
+            try {
+                const refreshToken = localStorage.getItem('refresh_token');
+                if (!refreshToken) {
+                    throw new Error('No refresh token');
+                }
+
+                // Call refresh endpoint
+                // We use axios directly to avoid interceptor loop, or create a separate instance
+                // But here we can just use the base URL
+                const response = await axios.post(`${API_URL}/auth/refresh-token`, {
+                    refreshToken: refreshToken
+                });
+
+                // Extract new token
+                const newAccessToken = response.data?.data?.accessToken;
+
+                if (newAccessToken) {
+                    // Update storage
+                    localStorage.setItem('auth_token', newAccessToken);
+
+                    // Update header for original request
+                    originalRequest.headers['Authorization'] = `Bearer ${newAccessToken}`;
+
+                    // Retry original request
+                    return api(originalRequest);
+                }
+            } catch (refreshError) {
+                console.error("Token refresh failed:", refreshError);
+                // Clear storage and redirect to login
+                localStorage.clear();
+                window.location.href = '/signin';
+            }
+        }
+        return Promise.reject(error);
+    }
+);
+
+export default api;

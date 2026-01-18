@@ -5,7 +5,7 @@ import Input from '../components/common/Input';
 import Select from '../components/common/Select';
 import Toggle from '../components/common/Toggle';
 import Button from '../components/common/Button';
-import { mockApi } from '../services/api';
+import { agentApi } from '../services/agent.api';
 import { LANGUAGES } from '../utils/constants';
 
 const CreateVoiceAgent = () => {
@@ -34,7 +34,7 @@ const CreateVoiceAgent = () => {
     e.preventDefault();
     setIsSubmitting(true);
     try {
-      await mockApi.createAgent(formData);
+      await agentApi.createAgent(formData);
       navigate('/agents');
     } catch (error) {
       console.error(error);

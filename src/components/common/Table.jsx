@@ -1,26 +1,41 @@
 import React from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, ChevronLeft, ChevronRight as ChevronNext } from 'lucide-react';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+
+const TableSkeleton = ({ columns }) => {
+  return (
+    <div className="w-full bg-white rounded-2xl border border-slate-100 overflow-hidden">
+        <div className="bg-slate-50/80 px-6 py-4 border-b border-slate-100 flex gap-4">
+             {columns.map((_, i) => (
+                 <div key={i} className="h-4 bg-slate-200 rounded w-24 animate-pulse"></div>
+             ))}
+        </div>
+        {[1, 2, 3, 4, 5].map((row) => (
+            <div key={row} className="px-6 py-4 border-b border-slate-50 flex gap-4 items-center">
+                {columns.map((_, i) => (
+                    <div key={i} className="h-4 bg-slate-100 rounded w-full animate-pulse"></div>
+                ))}
+            </div>
+        ))}
+    </div>
+  );
+};
 
 const Table = ({ 
   columns, 
   data, 
   onRowClick, 
   isLoading, 
-  emptyMessage = "No data available" 
+  emptyMessage = "No data available",
+  pagination
 }) => {
   if (isLoading) {
-    return (
-      <div className="w-full bg-white rounded-2xl border border-slate-100 p-12 flex flex-col items-center justify-center gap-4 animate-pulse">
-         <div className="h-10 w-10 border-b-2 border-r-2 border-indigo-500 rounded-full animate-spin"></div>
-         <p className="text-slate-400 text-sm font-medium">Loading data...</p>
-      </div>
-    );
+    return <TableSkeleton columns={columns} />;
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 shadow-sm bg-white">
+    <div className="overflow-hidden rounded-2xl border border-slate-200 shadow-sm bg-white flex flex-col">
       <div className="overflow-x-auto">
         <table className="min-w-full divide-y divide-slate-100">
           <thead>
@@ -30,7 +45,7 @@ const Table = ({
                   key={idx}
                   scope="col"
                   className={twMerge(
-                      "px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider",
+                      "px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap",
                       col.className
                   )}
                 >
@@ -85,6 +100,50 @@ const Table = ({
           </tbody>
         </table>
       </div>
+      
+      {/* Pagination Footer */}
+      {pagination && data.length > 0 && (
+          <div className="bg-slate-50 border-t border-slate-200 px-6 py-4 flex items-center justify-between">
+              <span className="text-sm text-slate-500">
+                  Showing <span className="font-medium text-slate-900">{(pagination.currentPage - 1) * pagination.itemsPerPage + 1}</span> to <span className="font-medium text-slate-900">{Math.min(pagination.currentPage * pagination.itemsPerPage, pagination.totalItems)}</span> of <span className="font-medium text-slate-900">{pagination.totalItems}</span> results
+              </span>
+              <div className="flex items-center gap-2">
+                  <button 
+                    onClick={() => pagination.onPageChange(pagination.currentPage - 1)}
+                    disabled={pagination.currentPage === 1}
+                    className="p-2 rounded-lg hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-200 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                  >
+                      <ChevronLeft className="w-4 h-4 text-slate-600" />
+                  </button>
+                  {[...Array(Math.min(5, pagination.totalPages))].map((_, i) => {
+                      // Simplified Logic for page numbers (showing first 5 for now)
+                      // Ideally, implement full pagination range logic if pages > 5
+                      const pageNum = i + 1; 
+                      return (
+                        <button 
+                            key={pageNum}
+                            onClick={() => pagination.onPageChange(pageNum)}
+                            className={clsx(
+                                "w-8 h-8 rounded-lg text-sm font-medium transition-all",
+                                pagination.currentPage === pageNum 
+                                    ? "bg-white text-indigo-600 border border-indigo-100 shadow-sm" 
+                                    : "text-slate-500 hover:bg-white hover:text-slate-800"
+                            )}
+                        >
+                            {pageNum}
+                        </button>
+                      );
+                  })}
+                  <button 
+                    onClick={() => pagination.onPageChange(pagination.currentPage + 1)}
+                    disabled={pagination.currentPage === pagination.totalPages}
+                    className="p-2 rounded-lg hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-200 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                  >
+                      <ChevronNext className="w-4 h-4 text-slate-600" />
+                  </button>
+              </div>
+          </div>
+      )}
     </div>
   );
 };
