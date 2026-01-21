@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Mail, Info } from 'lucide-react';
 import AuthLayout from '../../components/auth/AuthLayout';
@@ -6,6 +6,8 @@ import Input from '../../components/common/Input';
 import Button from '../../components/common/Button';
 import PasswordInput from '../../components/auth/PasswordInput';
 import { useAuth } from '../../context/AuthContext';
+import { platformSettingsApi } from '../../services/platformSettings.api';
+import { API_URL } from '../../services/api';
 
 const SignIn = () => {
   const navigate = useNavigate();
@@ -13,6 +15,31 @@ const SignIn = () => {
   const [formData, setFormData] = useState({ email: '', password: '', rememberMe: false });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [platformSettings, setPlatformSettings] = useState(null);
+
+  useEffect(() => {
+    const fetchPublicConfig = async () => {
+        try {
+            const response = await platformSettingsApi.getPublicConfig();
+            if (response && response.data) {
+                // If logo_url is relative, prepend the backend base URL (removing /api)
+                let logoUrl = response.data.logo_url;
+                if (logoUrl && !logoUrl.startsWith('http')) {
+                    const baseUrl = API_URL.replace('/api', '');
+                    logoUrl = `${baseUrl}${logoUrl}`;
+                }
+                
+                setPlatformSettings({
+                    ...response.data,
+                    logo_url: logoUrl
+                });
+            }
+        } catch (err) {
+            console.error("Failed to fetch public config:", err);
+        }
+    };
+    fetchPublicConfig();
+  }, []);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -42,6 +69,7 @@ const SignIn = () => {
     <AuthLayout 
         title="Welcome back" 
         subtitle={<>Please enter your details to sign in.</>}
+        platformSettings={platformSettings}
     >
       <form className="space-y-6" onSubmit={handleSubmit}>
          {/* Demo Credentials Alert */}

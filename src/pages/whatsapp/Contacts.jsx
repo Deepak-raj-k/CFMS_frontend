@@ -1,47 +1,72 @@
-import React, { useState } from 'react';
-import { Plus, Search, Filter, Phone, Mail, MapPin, User, MoreHorizontal, Trash2, Edit2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Search, Filter, Phone, Mail, MapPin, Building, MoreHorizontal, Eye, User, FileText } from 'lucide-react';
 import PageContainer from '../../components/layout/PageContainer';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../../components/ui/Table';
 import { Badge } from '../../components/ui/Badge';
 import { Input } from '../../components/ui/Input';
-import { Modal } from '../../components/ui/Modal'; // Assuming generic Modal availability
-import { SESSIONS_DATA } from './mockData';
+import { Modal } from '../../components/ui/Modal';
+import { leadsApi } from '../../services/leads.api';
 
 const Contacts = () => {
-    const [contacts, setContacts] = useState(SESSIONS_DATA); // Initialize with mock data
+    const [contacts, setContacts] = useState([]);
+    const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
-    const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-    const [newContact, setNewContact] = useState({ name: '', phone: '', email: '', address: '' });
+
+
+    const [selectedContact, setSelectedContact] = useState(null);
+    const [isViewModalOpen, setIsViewModalOpen] = useState(false);
+
+    useEffect(() => {
+        fetchContacts();
+    }, []);
+
+    const fetchContacts = async () => {
+        try {
+            setLoading(true);
+            const response = await leadsApi.getLeads();
+            if (response && response.data) {
+                // Map API response to our internal structure
+                // API structure: { entryId, createdAt, fields: { ... } }
+                const mappedContacts = response.data.map(item => ({
+                    id: item.entryId,
+                    name: item.fields['Contact Person Name'],
+                    phone: item.fields['Phone / WhatsApp Number'],
+                    email: item.fields['Email Address'],
+                    company: item.fields['Company Name'],
+                    location: item.fields['Country & city'],
+                    businessType: item.fields['Type of Business'],
+                    created_at: item.createdAt,
+                    
+                    // Keep original fields just in case
+                    original: item
+                }));
+                setContacts(mappedContacts);
+            }
+        } catch (error) {
+            console.error("Failed to fetch contacts:", error);
+        } finally {
+            setLoading(false);
+        }
+    };
 
     // Filter contacts based on search query
     const filteredContacts = contacts.filter(contact => {
         const query = searchQuery.toLowerCase();
         return (
             (contact.name?.toLowerCase() || '').includes(query) ||
-            (contact.whatsapp?.toLowerCase() || '').includes(query) ||
-            (contact.email?.toLowerCase() || '').includes(query)
+            (contact.phone?.toLowerCase() || '').includes(query) ||
+            (contact.email?.toLowerCase() || '').includes(query) ||
+            (contact.company?.toLowerCase() || '').includes(query)
         );
     });
 
-    const handleAddContact = (e) => {
-        e.preventDefault();
-        // Create a mock new contact object
-        const contactToAdd = {
-            id: crypto.randomUUID(),
-            name: newContact.name,
-            whatsapp: newContact.phone,
-            email: newContact.email,
-            address: newContact.address, // Added address field though JSON didn't have it explicitly, requested in prompt
-            created_at: new Date().toISOString(),
-            conversation_count: 0,
-            whatsapp_message_count: 0
-        };
-        
-        setContacts([contactToAdd, ...contacts]);
-        setIsAddModalOpen(false);
-        setNewContact({ name: '', phone: '', email: '', address: '' });
+
+
+    const handleViewClick = (contact) => {
+        setSelectedContact(contact);
+        setIsViewModalOpen(true);
     };
 
     return (
@@ -54,14 +79,12 @@ const Contacts = () => {
                             <Search className="w-4 h-4 absolute left-3 top-2.5 text-gray-400" />
                             <Input 
                                 className="w-full pl-9 pr-4 py-2"
-                                placeholder="Search contacts..."
+                                placeholder="Search by name, email, phone..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                             />
                         </div>
-                        <Button onClick={() => setIsAddModalOpen(true)} className="gap-2">
-                            <Plus className="w-4 h-4" /> Add Contact
-                        </Button>
+
                     </div>
 
                     {/* Contacts Table */}
@@ -70,16 +93,23 @@ const Contacts = () => {
                             <TableHeader>
                                 <TableRow className="bg-gray-50/50">
                                     <TableHead>Name</TableHead>
-                                    <TableHead>Phone Number</TableHead>
-                                    <TableHead>Email</TableHead>
+                                    <TableHead>Company</TableHead>
+                                    <TableHead>Phone / Email</TableHead>
+                                    <TableHead>Location</TableHead>
                                     <TableHead>Joined Date</TableHead>
                                     <TableHead className="text-right">Actions</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {filteredContacts.length === 0 ? (
+                                {loading ? (
                                     <TableRow>
-                                        <TableCell colSpan={5} className="h-32 text-center text-gray-500">
+                                        <TableCell colSpan={6} className="h-32 text-center text-gray-500">
+                                            Loading contacts...
+                                        </TableCell>
+                                    </TableRow>
+                                ) : filteredContacts.length === 0 ? (
+                                    <TableRow>
+                                        <TableCell colSpan={6} className="h-32 text-center text-gray-500">
                                             No contacts found.
                                         </TableCell>
                                     </TableRow>
@@ -88,38 +118,53 @@ const Contacts = () => {
                                         <TableRow key={contact.id} className="hover:bg-gray-50 group">
                                             <TableCell>
                                                 <div className="flex items-center gap-3">
-                                                    <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-medium">
-                                                        {(contact.name || contact.whatsapp || 'U')[0].toUpperCase()}
+                                                    <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-medium shrink-0">
+                                                        {(contact.name || 'U')[0].toUpperCase()}
                                                     </div>
                                                     <span className="font-medium text-gray-900">{contact.name || 'Unknown'}</span>
                                                 </div>
                                             </TableCell>
                                             <TableCell>
                                                 <div className="flex items-center gap-2 text-gray-600">
-                                                    <Phone className="w-3 h-3" />
-                                                    {contact.whatsapp}
+                                                    <Building className="w-3 h-3" />
+                                                    {contact.company || '-'}
                                                 </div>
                                             </TableCell>
                                             <TableCell>
-                                                {contact.email ? (
-                                                    <div className="flex items-center gap-2 text-gray-600">
-                                                        <Mail className="w-3 h-3" />
-                                                        {contact.email}
-                                                    </div>
-                                                ) : (
-                                                    <span className="text-gray-400 text-sm">-</span>
-                                                )}
+                                                <div className="flex flex-col gap-1">
+                                                     {contact.phone && (
+                                                        <div className="flex items-center gap-2 text-gray-600 text-sm">
+                                                            <Phone className="w-3 h-3" />
+                                                            {contact.phone}
+                                                        </div>
+                                                     )}
+                                                     {contact.email && (
+                                                        <div className="flex items-center gap-2 text-gray-600 text-xs">
+                                                            <Mail className="w-3 h-3" />
+                                                            {contact.email}
+                                                        </div>
+                                                     )}
+                                                </div>
                                             </TableCell>
-                                            <TableCell className="text-gray-500">
-                                                {new Date(contact.created_at).toLocaleDateString()}
+                                            <TableCell>
+                                                <div className="flex items-center gap-2 text-gray-600">
+                                                    <MapPin className="w-3 h-3" />
+                                                    {contact.location || '-'}
+                                                </div>
+                                            </TableCell>
+                                            <TableCell className="text-gray-500 text-sm">
+                                                {contact.created_at ? new Date(contact.created_at).toLocaleDateString() : '-'}
                                             </TableCell>
                                             <TableCell className="text-right">
                                                 <div className="flex justify-end gap-1 opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity">
-                                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-gray-400 hover:text-blue-600">
-                                                        <Edit2 className="w-4 h-4" />
-                                                    </Button>
-                                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-gray-400 hover:text-red-600">
-                                                        <Trash2 className="w-4 h-4" />
+                                                    <Button 
+                                                        variant="ghost" 
+                                                        size="icon" 
+                                                        className="h-8 w-8 text-gray-400 hover:text-blue-600" 
+                                                        title="View Details"
+                                                        onClick={() => handleViewClick(contact)}
+                                                    >
+                                                        <Eye className="w-4 h-4" />
                                                     </Button>
                                                 </div>
                                             </TableCell>
@@ -131,53 +176,137 @@ const Contacts = () => {
                     </div>
                 </Card>
 
-                {/* Add Contact Modal */}
+
+
+                {/* View Details Modal */}
                 <Modal
-                    isOpen={isAddModalOpen}
-                    onClose={() => setIsAddModalOpen(false)}
-                    title="Add New Contact"
+                    isOpen={isViewModalOpen}
+                    onClose={() => setIsViewModalOpen(false)}
+                    title="Contact Details"
+                    className="max-w-7xl"
                 >
-                    <form onSubmit={handleAddContact} className="space-y-4">
-                        <Input
-                            label="Name"
-                            placeholder="John Doe"
-                            value={newContact.name}
-                            onChange={(e) => setNewContact({...newContact, name: e.target.value})}
-                            required
-                        />
-                        <Input
-                            label="Phone Number"
-                            placeholder="1234567890"
-                            value={newContact.phone}
-                            onChange={(e) => setNewContact({...newContact, phone: e.target.value})}
-                            required
-                        />
-                        <Input
-                            label="Email"
-                            type="email"
-                            placeholder="john@example.com"
-                            value={newContact.email}
-                            onChange={(e) => setNewContact({...newContact, email: e.target.value})}
-                        />
-                        <Input
-                            label="Address"
-                            placeholder="123 Main St"
-                            value={newContact.address}
-                            onChange={(e) => setNewContact({...newContact, address: e.target.value})}
-                        />
-                        <div className="flex justify-end gap-3 mt-6">
-                            <Button type="button" variant="ghost" onClick={() => setIsAddModalOpen(false)}>
-                                Cancel
-                            </Button>
-                            <Button type="submit">
-                                Save Contact
-                            </Button>
+                    {selectedContact && (
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                            {/* Left Column: Profile & Core Details */}
+                            <div className="lg:col-span-5 space-y-6">
+                                {/* Profile Card */}
+                                <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col items-center text-center">
+                                    <div className="w-24 h-24 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 text-3xl font-bold mb-4 shadow-inner">
+                                        {(selectedContact.name || 'U')[0].toUpperCase()}
+                                    </div>
+                                    <h3 className="text-xl font-bold text-gray-900">{selectedContact.name}</h3>
+                                    <Badge className="mt-2" variant="outline">{selectedContact.businessType || 'Contact'}</Badge>
+                                </div>
+
+                                {/* Quick Stats / Contact Info */}
+                                <div className="space-y-3">
+                                    <h4 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
+                                        <User className="w-4 h-4 text-[var(--color-primary)]" />
+                                        Contact Information
+                                    </h4>
+                                    <div className="bg-gray-50 rounded-lg border border-gray-100 divide-y divide-gray-100">
+                                        <div className="p-3 flex items-center gap-3">
+                                            <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center border border-gray-100 shrink-0">
+                                                <Phone className="w-4 h-4 text-gray-500" />
+                                            </div>
+                                            <div className="overflow-hidden">
+                                                <p className="text-xs text-gray-500 font-medium">Phone</p>
+                                                <p className="text-sm text-gray-900 truncate">{selectedContact.phone || '-'}</p>
+                                            </div>
+                                        </div>
+                                        <div className="p-3 flex items-center gap-3">
+                                            <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center border border-gray-100 shrink-0">
+                                                <Mail className="w-4 h-4 text-gray-500" />
+                                            </div>
+                                            <div className="overflow-hidden">
+                                                <p className="text-xs text-gray-500 font-medium">Email</p>
+                                                <p className="text-sm text-gray-900 truncate">{selectedContact.email || '-'}</p>
+                                            </div>
+                                        </div>
+                                        <div className="p-3 flex items-center gap-3">
+                                            <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center border border-gray-100 shrink-0">
+                                                <Building className="w-4 h-4 text-gray-500" />
+                                            </div>
+                                            <div className="overflow-hidden">
+                                                <p className="text-xs text-gray-500 font-medium">Company</p>
+                                                <p className="text-sm text-gray-900 truncate">{selectedContact.company || '-'}</p>
+                                            </div>
+                                        </div>
+                                        <div className="p-3 flex items-center gap-3">
+                                            <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center border border-gray-100 shrink-0">
+                                                <MapPin className="w-4 h-4 text-gray-500" />
+                                            </div>
+                                            <div className="overflow-hidden">
+                                                <p className="text-xs text-gray-500 font-medium">Location</p>
+                                                <p className="text-sm text-gray-900 truncate">{selectedContact.location || '-'}</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Right Column: Additional Details */}
+                            <div className="lg:col-span-7 h-full flex flex-col">
+                                 <div className="space-y-4 h-full flex flex-col">
+                                    <h4 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
+                                        <FileText className="w-4 h-4 text-[var(--color-primary)]" />
+                                        Additional Details
+                                    </h4>
+                                    
+                                    <div className="flex-1 bg-white rounded-xl border border-gray-200 p-6">
+                                        {selectedContact.original && selectedContact.original.fields ? (
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                                {Object.entries(selectedContact.original.fields).map(([key, value]) => {
+                                                    // Filter out keys already shown in the left column
+                                                    if (['Contact Person Name', 'Phone / WhatsApp Number', 'Email Address', 'Company Name', 'Country & city', 'Type of Business'].includes(key)) return null;
+                                                    if (!value) return null;
+                                                    
+                                                    return (
+                                                        <div key={key} className="group">
+                                                            <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
+                                                                {key}
+                                                            </label>
+                                                            <div className="w-full p-3 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-900 leading-relaxed min-h-[46px] flex items-center group-hover:bg-white group-hover:border-blue-200 group-hover:shadow-sm transition-all duration-200">
+                                                                {value}
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                })}
+                                                
+                                                {/* Empty State Check */}
+                                                {Object.entries(selectedContact.original.fields).filter(([key, value]) => 
+                                                    !['Contact Person Name', 'Phone / WhatsApp Number', 'Email Address', 'Company Name', 'Country & city', 'Type of Business'].includes(key) && value
+                                                ).length === 0 && (
+                                                    <div className="col-span-full p-12 text-center text-gray-400 italic bg-gray-50/50 rounded-xl border border-dashed border-gray-200">
+                                                        No additional information available.
+                                                    </div>
+                                                )}
+                                            </div>
+                                        ) : (
+                                            <div className="p-12 text-center text-gray-400 italic bg-gray-50/50 rounded-xl border border-dashed border-gray-200 h-full flex items-center justify-center">
+                                                No details available.
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                    </form>
+                    )}
                 </Modal>
             </div>
         </PageContainer>
     );
 };
+
+// Helper component for View Modal
+const DetailItem = ({ icon: Icon, label, value }) => (
+    <div className="flex items-start gap-3 p-3 rounded-lg bg-gray-50">
+        <Icon className="w-5 h-5 text-gray-400 mt-0.5" />
+        <div>
+            <p className="text-xs font-medium text-gray-500">{label}</p>
+            <p className="text-sm text-gray-900 font-medium break-all">{value || '-'}</p>
+        </div>
+    </div>
+);
 
 export default Contacts;

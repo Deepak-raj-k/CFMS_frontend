@@ -1,7 +1,13 @@
 import React from 'react';
 import voLogo from '../../assets/VO_img.png';
 
-const AuthLayout = ({ children, title, subtitle }) => {
+const AuthLayout = ({ children, title, subtitle, platformSettings }) => {
+  const defaultName = "VoiceOps";
+  // If platformSettings has a logo, use it. Otherwise use imported default.
+  // Note: Parent should ensure full URL for API images if needed.
+  const displayLogo = platformSettings?.logo_url || voLogo;
+  const displayName = platformSettings?.platform_name || defaultName;
+
   return (
     <div className="min-h-screen w-full flex bg-white">
       {/* Left Panel - Branding (Desktop only) */}
@@ -16,9 +22,9 @@ const AuthLayout = ({ children, title, subtitle }) => {
         <div className="relative z-10 flex items-center gap-4">
              {/* Logo Image & Text */}
              <div className="h-12 w-12 rounded-xl bg-white backdrop-blur-sm p-2 flex items-center justify-center border border-white/10 shadow-lg">
-                <img src={voLogo} alt="VoiceOps" className="w-full h-full object-contain" />
+                <img src={displayLogo} alt={displayName} className="w-full h-full object-contain" />
              </div>
-             <span className="text-2xl font-bold tracking-tight text-white">VoiceOps</span>
+             <span className="text-2xl font-bold tracking-tight text-white">{displayName}</span>
         </div>
 
         <div className="relative z-10 max-w-xl">
@@ -32,7 +38,7 @@ const AuthLayout = ({ children, title, subtitle }) => {
         </div>
 
         <div className="relative z-10 text-sm text-slate-500 font-medium">
-            © 2024 VoiceOps Enterprise
+            © {new Date().getFullYear()} {displayName} Enterprise
         </div>
       </div>
 
@@ -43,9 +49,9 @@ const AuthLayout = ({ children, title, subtitle }) => {
             {/* Mobile Logo */}
             <div className="mb-10 lg:hidden flex flex-col items-center gap-3">
                  <div className="h-14 w-14 rounded-xl bg-blue-600 p-3 shadow-lg shadow-blue-600/20 flex items-center justify-center">
-                    <img src={voLogo} alt="VoiceOps" className="w-full h-full object-contain brightness-0 invert" />
+                    <img src={displayLogo} alt={displayName} className="w-full h-full object-contain brightness-0 invert" />
                 </div>
-                <span className="text-2xl font-bold text-slate-900">VoiceOps</span>
+                <span className="text-2xl font-bold text-slate-900">{displayName}</span>
             </div>
             
             <div className="text-center lg:text-left mb-10">

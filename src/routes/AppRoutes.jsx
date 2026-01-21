@@ -104,6 +104,16 @@ const AppRoutes = () => {
             <Route path="campaign" element={<WhatsappCampaigns />} />
         </Route>
 
+        {/* Handle API typo "whastapp" */}
+        <Route path="whastapp">
+            <Route path="conversation" element={<WhatsappConversations />} />
+            <Route path="dashboard" element={<WhatsappDashboard />} />
+            <Route path="contacts" element={<WhatsappContacts />} />
+            <Route path="campaign" element={<WhatsappCampaigns />} />
+        </Route>
+
+        <Route path="contacts" element={<WhatsappContacts />} />
+
         {/* === Administration Routes === */}
         <Route path="admin">
            <Route path="settings" element={<Settings />} />

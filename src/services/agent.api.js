@@ -27,6 +27,14 @@ export const agentApi = {
             throw error;
         }
     },
+    getAgentCount: async (userId) => {
+        try {
+            return await api.get(`/voice-agents/count/${userId}`);
+        } catch (error) {
+            console.error("Failed to fetch agent count", error);
+            throw error;
+        }
+    },
     getVoiceAgent: async (agentId) => {
         try {
             return await api.get(`/voice-agents/${agentId}`);

@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { Card } from '../../components/ui/Card';
 import { Table, TableBody, TableCell, TableRow } from '../../components/ui/Table';
 import { cn } from '../../utils/cn';
+import { agentApi } from '../../services/agent.api';
 
 const StatCard = ({ title, value, icon: Icon, trend, trendValue, color, delay }) => {
   const colorStyles = {
@@ -94,8 +95,24 @@ const PlatformDashboard = () => {
             try {
                 // TODO: Replace with actual admin stats API call
                 // const data = await adminApi.getPlatformStats();
+                
+                let agentCount = 0;
+                try {
+                    const userId = user.id || user.userId || user._id; // robust ID check
+                    const response = await agentApi.getAgentCount(userId);
+                    // Check if response has data property format or direct
+                    // The user said response format is: { data: { count: 15 } }
+                    if (response && response.data && typeof response.data.count !== 'undefined') {
+                        agentCount = response.data.count;
+                    } else if (response && typeof response.count !== 'undefined') {
+                        agentCount = response.count;
+                    }
+                } catch (err) {
+                    console.error("Failed to fetch agent count", err);
+                }
+
                 setStats({
-                    totalAgents: 24,
+                    totalAgents: agentCount,
                     totalUsers: 156,
                     activeUsers: 89,
                     totalRevenue: '$12,450'

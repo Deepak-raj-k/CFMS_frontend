@@ -93,18 +93,35 @@ const UserDashboard = () => {
         const loadData = async () => {
             setIsLoading(true);
             try {
-                // Fetch user-specific stats
-                const data = await agentApi.getStats();
-                setStats(data || { totalAgents: 0, activeCalls: 0, totalCalls: 0, errors: 0 });
+                const userId = user.id || user.userId || user._id;
+                
+                // Fetch Agent Count
+                let agentCount = 0;
+                try {
+                    const countResponse = await agentApi.getAgentCount(userId);
+                    if (countResponse && countResponse.data && typeof countResponse.data.count !== 'undefined') {
+                        agentCount = countResponse.data.count;
+                    } else if (countResponse && typeof countResponse.count !== 'undefined') {
+                        agentCount = countResponse.count;
+                    }
+                } catch (cntErr) {
+                    console.error("Failed to fetch agent count", cntErr);
+                }
+
+                // Fetch other stats
+                const data = await agentApi.getStats().catch(() => null);
+                
+                setStats({
+                    totalAgents: agentCount, // Use fetched count
+                    activeCalls: data?.activeCalls || 0,
+                    totalCalls: data?.totalCalls || 0,
+                    errors: data?.errors || 0
+                });
             } catch (err) {
                 console.error("User dashboard data fetch failed", err);
-                // Set mock data for demo
-                setStats({
-                    totalAgents: 3,
-                    activeCalls: 2,
-                    totalCalls: 145,
-                    errors: 1
-                });
+                // Set defaults on error, but keep agent count if we got it? 
+                // Simplest is to just show what we have or zeros.
+                setStats(prev => ({ ...prev, totalAgents: prev.totalAgents || 0, activeCalls: 0, totalCalls: 0, errors: 0 }));
             } finally {
                 setIsLoading(false);
             }

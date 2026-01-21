@@ -7,6 +7,11 @@ export const platformSettingsApi = {
         return api.get('/platform-settings');
     },
 
+    // 1b. GET PUBLIC CONFIG (No Auth)
+    getPublicConfig: async () => {
+        return api.get('/platform-settings/public-config');
+    },
+
     // 2. BULK UPDATE PLATFORM SETTINGS
     updateSettings: async (settings) => {
         // Backend expects structured payload: { settings: [{key, value}, ...] }

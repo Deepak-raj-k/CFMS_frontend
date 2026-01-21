@@ -46,11 +46,11 @@ const Sidebar = ({ collapsed, setCollapsed }) => {
                           <div className={cn("px-6 mb-2 mt-2 text-[11px] font-semibold text-[#6B7280] uppercase tracking-wider transition-opacity", collapsed && "opacity-0 hidden")}>
                               {item.name}
                           </div>
-                          {item.screens.map(screen => <SidebarItem key={screen.id || screen.path} item={screen} collapsed={collapsed} />)}
+                          {item.screens.map(screen => <SidebarItem key={screen.id || screen.route || screen.path} item={screen} collapsed={collapsed} />)}
                      </div>
                  );
             }
-            return <SidebarItem key={item.id || item.path} item={item} collapsed={collapsed} />;
+            return <SidebarItem key={item.id || item.route || item.path} item={item} collapsed={collapsed} />;
         })}
 
         {(!sidebarMenus || sidebarMenus.length === 0) && (
