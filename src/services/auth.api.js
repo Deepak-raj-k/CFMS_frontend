@@ -8,7 +8,7 @@ export const authApi = {
         const response = await api.post('/auth/login-email', { email, password });
         return response;
     },
-
+ 
     getProfile: async () => {
         // Backend expects GET /api/auth/profile
         const response = await api.get('/auth/profile');
