@@ -30,6 +30,10 @@ import Calls from '../pages/Calls';
 import Profile from '../pages/Profile';
 import PhoneNumbers from '../pages/PhoneNumbers';
 import Calculator from '../pages/Calculator';
+import WhatsappDashboard from '../pages/whatsapp/WhatsappDashboard';
+import WhatsappContacts from '../pages/whatsapp/Contacts';
+import WhatsappConversations from '../pages/whatsapp/Conversations';
+import WhatsappCampaigns from '../pages/whatsapp/Campaigns';
 
 const AppRoutes = () => {
   return (
@@ -90,6 +94,13 @@ const AppRoutes = () => {
             <Route path="call-logs" element={<CallLogs />} />
             <Route path="phone-numbers" element={<PhoneNumbers />} /> {/* Added this line */}
             <Route path="reports" element={<Analytics />} />
+        </Route>
+
+          <Route path="whatsapp">
+            <Route path="dashboard" element={<WhatsappDashboard />} />
+            <Route path="contacts" element={<WhatsappContacts />} />
+            <Route path="conversation" element={<WhatsappConversations />} />
+            <Route path="campaign" element={<WhatsappCampaigns />} />
         </Route>
 
         {/* === Administration Routes === */}

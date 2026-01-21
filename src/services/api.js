@@ -2,7 +2,7 @@
 import axios from 'axios';
 
 // Default base URL for NestJS backend
-export const API_URL = 'http://localhost:3054/api';
+export const API_URL = 'http://localhost:3056/api';
 
 const api = axios.create({
     baseURL: API_URL,
