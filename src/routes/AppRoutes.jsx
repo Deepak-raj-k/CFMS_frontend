@@ -2,6 +2,7 @@ import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Layout from '../components/layout/Layout';
 import Dashboard from '../pages/Dashboard';
+import PlatformDashboard from '../pages/admin/PlatformDashboard';
 import VoiceAgents from '../pages/VoiceAgents';
 import CreateVoiceAgent from '../pages/CreateVoiceAgent';
 import AgentDetails from '../pages/AgentDetails';
@@ -52,7 +53,7 @@ const AppRoutes = () => {
         
         {/* === Platform Routes === */}
         <Route path="platform">
-            <Route path="dashboard" element={<Dashboard />} />
+            <Route path="dashboard" element={<PlatformDashboard />} />
             <Route path="users" element={<Users />} />
             <Route path="roles-permissions" element={<RolePermissions />} />
             <Route path="roles" element={<Roles />} /> {/* Keep for backward compat if needed, or remove if strictly following JSON */}

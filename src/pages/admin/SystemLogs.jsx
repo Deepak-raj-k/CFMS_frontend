@@ -78,7 +78,7 @@ const SystemLogs = () => {
 
     return (
         <PageContainer 
-            title="System Logs" 
+            title="Audit Logs"
             subtitle="Audit trail of system activities and user actions"
             action={
                 <Button 
@@ -105,13 +105,31 @@ const SystemLogs = () => {
                     </TableHeader>
                     <TableBody>
                         {isLoading ? (
-                            <TableRow>
-                                <TableCell colSpan={5} className="h-32 text-center">
-                                    <div className="flex justify-center">
-                                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--color-primary)]"></div>
-                                    </div>
-                                </TableCell>
-                            </TableRow>
+                            Array(5).fill(0).map((_, index) => (
+                                <TableRow key={index}>
+                                    <TableCell>
+                                        <div className="flex flex-col gap-1">
+                                            <div className="h-4 bg-gray-200 rounded w-24 animate-pulse" />
+                                            <div className="h-3 bg-gray-100 rounded w-16 animate-pulse" />
+                                        </div>
+                                    </TableCell>
+                                    <TableCell>
+                                        <div className="flex items-center gap-2">
+                                            <div className="w-6 h-6 bg-gray-200 rounded animate-pulse" />
+                                            <div className="h-4 bg-gray-200 rounded w-20 animate-pulse" />
+                                        </div>
+                                    </TableCell>
+                                    <TableCell>
+                                        <div className="h-6 bg-gray-200 rounded-lg w-16 animate-pulse" />
+                                    </TableCell>
+                                    <TableCell>
+                                        <div className="h-4 bg-gray-200 rounded w-48 animate-pulse" />
+                                    </TableCell>
+                                    <TableCell>
+                                        <div className="h-5 bg-gray-200 rounded w-16 animate-pulse" />
+                                    </TableCell>
+                                </TableRow>
+                            ))
                         ) : currentLogs.length === 0 ? (
                             <TableRow>
                                 <TableCell colSpan={5} className="h-32 text-center text-[var(--color-text-secondary)]">

@@ -13,9 +13,17 @@ export const agentApi = {
     },
     getVoiceAgents: async (userId) => {
         try {
-            return await api.get(`/voice-agents?userId=${userId}`);
+            return await api.get(`/voice-agents/user/${userId}`);
         } catch (error) {
             console.error("Failed to fetch voice agents", error);
+            throw error;
+        }
+    },
+    getUserAgents: async (userId) => {
+        try {
+            return await api.get(`/voice-agents/useragents/${userId}`);
+        } catch (error) {
+            console.error("Failed to fetch user agent IDs", error);
             throw error;
         }
     },

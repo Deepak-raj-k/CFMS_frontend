@@ -1,0 +1,90 @@
+RBAC (Roles & Permissions) Analysis
+
+1. Overview
+The Role & Permissions module provides a comprehensive system for managing user access control within the application. It consists of two main interfaces:
+- Role Management Screen: For defining role entities (e.g., Admin, Manager, Agent).
+- Role Permissions Screen: For granularly assigning access rights (screens and specific actions) to these roles.
+
+2. Files Analyzed
+- `src/pages/admin/Roles.jsx`: Role management interface.
+- `src/pages/admin/RolePermissions.jsx`: Permission assignment interface.
+- `src/services/rbac.api.js`: API service layer handling all RBAC requests.
+
+3. Detailed Functionality
+
+3.1 Roles Management (`Roles.jsx`)
+- **Primary Function**: CRUD operations for Role entities.
+- **Data Loading**: 
+  - On mount, fetches the list of roles using `rbacApi.getRoles()`.
+  - Displays roles in a tabular format (Name, Description, ID).
+- **Creation**:
+  - Provides an "Add Role" button that opens a modal.
+  - User inputs "Role Name" and "Description".
+  - Submits via `rbacApi.createRole()`.
+  - Refreshes the list upon success.
+
+3.2 Role Permissions (`RolePermissions.jsx`)
+- **Primary Function**: Configuring what each role can see (Screens) and do (Actions).
+- **Core Workflow**:
+  1. **Initialization**: Loads all master data in parallel:
+     - Roles (`getRoles`)
+     - Modules (`getModules`) - Groupings like "Admin", "Operations".
+     - Screens (`getScreens`) - Individual pages.
+     - Actions (`getActions`) - Capabilities like "Create", "Delete".
+  2. **Selection**: User selects a role from a dropdown.
+  3. **Hydration**: 
+     - Fetches existing permissions for the selected role via `getMenuByRole(roleId)`.
+     - Recursively processes the returned menu tree to map existing access rights to the local state.
+     - Matches backend menu items to master screens via ID, Route, or Name (fallback).
+  4. **Editing**:
+     - **Modules Visualization**: Groups screens visually by their module.
+     - **Screen Toggle**: Enabling a screen grants access to that route.
+     - **Action Toggle**: Inside a screen card, specific actions (e.g., "Edit Users") can be toggled.
+     - *Logic*: Enabling an action automatically enables the parent screen.
+  5. **Persistence**:
+     - Consolidates state into a payload: `{ permissions: [{ screenId, actionIds: [...] }] }`.
+     - Sends updates via `savePermissions`.
+
+4. API Endpoints Used
+The system relies on the `rbacApi` service which interacts with the following backend endpoints:
+
+| Function | Method | Endpoint | Description |
+|----------|--------|----------|-------------|
+| **Role Management** | | | |
+| `getRoles` | GET | `/roles` | Fetch list of all roles. |
+| `createRole` | POST | `/roles` | Create a new role definition. |
+| **Master Data** | | | |
+| `getModules` | GET | `/menu-modules` | Fetch high-level modules for grouping. |
+| `getScreens` | GET | `/menu-screens` | Fetch all potential screens application-wide. |
+| `getActions` | GET | `/actions` | Fetch global actions dictionary. |
+| **Permissions** | | | |
+| `getMenuByRole` | GET | `/menu-creator/${roleId}` | Fetch the current active menu structure for a role. |
+| `savePermissions`| POST | `/roles/${roleId}` | Update the permissions linked to a role. |
+
+5. Data Structures
+- **Permissions State**:
+  ```javascript
+  {
+      [screenId]: {
+          enabled: boolean,
+          actions: [actionId1, actionId2, ...]
+      }
+  }
+  ```
+- **Save Payload**:
+  ```javascript
+  {
+      permissions: [
+          {
+              screenId: 1,
+              actionIds: [5, 6]
+          },
+          // ...
+      ]
+  }
+  ```
+
+6. Observations
+- The system supports "Action-based RBAC" nested within "Screen-based RBAC".
+- There is a "Smart Match" logic in the frontend that attempts to reconcile the structured menu returned by the backend with the flat list of screens known to the frontend (matching by ID -> Route -> Name).
+- UI uses `clsx` for dynamic styling, highlighting active permissions with visual cues (indigo colors).
