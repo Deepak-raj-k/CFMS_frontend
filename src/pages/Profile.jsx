@@ -3,6 +3,7 @@ import PageContainer from '../components/layout/PageContainer';
 import { Card } from '../components/ui/Card';
 import Button from '../components/common/Button';
 import Input from '../components/common/Input';
+import PasswordInput from '../components/auth/PasswordInput';
 import { useAuth } from '../context/AuthContext';
 import { User, Mail, Shield, Key } from 'lucide-react';
 import { authApi } from '../services/auth.api';
@@ -192,31 +193,25 @@ const Profile = () => {
                         <div className="space-y-4">
                             <p className="text-sm text-gray-500 mb-4">Change your password to keep your account secure.</p>
                             
-                            <Input 
-                                type="password"
+                            <PasswordInput 
                                 name="current"
                                 label="Current Password" 
-                                icon={Key}
                                 placeholder="Enter current password"
                                 value={passwords.current}
                                 onChange={handlePasswordChange}
                             />
                             
-                            <Input 
-                                type="password"
+                            <PasswordInput 
                                 name="new"
                                 label="New Password" 
-                                icon={Key}
                                 placeholder="Enter new password"
                                 value={passwords.new}
                                 onChange={handlePasswordChange}
                             />
                             
-                            <Input 
-                                type="password"
+                            <PasswordInput 
                                 name="confirm"
                                 label="Confirm New Password" 
-                                icon={Key}
                                 placeholder="Confirm new password"
                                 value={passwords.confirm}
                                 onChange={handlePasswordChange}
