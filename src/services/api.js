@@ -3,6 +3,7 @@ import axios from 'axios';
 
 // Default base URL for NestJS backend
 export const API_URL = 'http://localhost:3056/api';
+// export const API_URL = 'http://4.240.114.39:3066/api';
 
 const api = axios.create({
     baseURL: API_URL,
@@ -35,6 +36,15 @@ api.interceptors.response.use(
 
         // If error is 401 and we haven't tried to refresh yet
         if (error.response && error.response.status === 401 && !originalRequest._retry) {
+            const isLoginRequest = originalRequest.url && (
+                originalRequest.url.includes('/auth/login') ||
+                originalRequest.url.includes('/auth/login-email')
+            );
+
+            if (isLoginRequest) {
+                return Promise.reject(error);
+            }
+
             originalRequest._retry = true;
 
             try {

@@ -1,5 +1,5 @@
 
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import Toast from '../components/common/Toast';
 
 const ToastContext = createContext(null);
@@ -11,17 +11,36 @@ export const ToastProvider = ({ children }) => {
     message: '' 
   });
 
-  const showToast = useCallback((type, message) => {
-    setToast({ isVisible: true, type, message });
-    
-    // Auto hide after 3 seconds
-    setTimeout(() => {
-        hideToast();
-    }, 3000);
-  }, []);
+  const timerRef = React.useRef(null);
 
   const hideToast = useCallback(() => {
     setToast(prev => ({ ...prev, isVisible: false }));
+    if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+    }
+  }, []);
+
+  const showToast = useCallback((type, message) => {
+    if (timerRef.current) {
+        clearTimeout(timerRef.current);
+    }
+    
+    setToast({ isVisible: true, type, message });
+    
+    // Auto hide after 5 seconds
+    timerRef.current = setTimeout(() => {
+        hideToast();
+    }, 5000);
+  }, [hideToast]);
+
+  // Clean up timer on unmount
+  useEffect(() => {
+    return () => {
+        if (timerRef.current) {
+            clearTimeout(timerRef.current);
+        }
+    };
   }, []);
 
   const success = (message) => showToast('success', message);

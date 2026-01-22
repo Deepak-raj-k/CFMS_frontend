@@ -8,7 +8,7 @@ export const authApi = {
         const response = await api.post('/auth/login-email', { email, password });
         return response;
     },
- 
+
     getProfile: async () => {
         // Backend expects GET /api/auth/profile
         const response = await api.get('/auth/profile');
@@ -18,6 +18,21 @@ export const authApi = {
     createUser: async (userData) => {
         // POST /api/auth/create-user
         const response = await api.post('/auth/create-user', userData);
+        return response;
+    },
+
+    getUserData: async (userId) => {
+        const response = await api.get(`/auth/user-data/${userId}`);
+        return response;
+    },
+
+    updateUsername: async (userId, username) => {
+        const response = await api.patch(`/auth/user-data/${userId}/username`, { username });
+        return response;
+    },
+
+    updatePassword: async (password) => {
+        const response = await api.patch('/auth/user-data/password', { password });
         return response;
     },
 

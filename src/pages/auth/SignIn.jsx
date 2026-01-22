@@ -6,15 +6,16 @@ import Input from '../../components/common/Input';
 import Button from '../../components/common/Button';
 import PasswordInput from '../../components/auth/PasswordInput';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { platformSettingsApi } from '../../services/platformSettings.api';
 import { API_URL } from '../../services/api';
 
 const SignIn = () => {
   const navigate = useNavigate();
   const { login } = useAuth();
+  const { success: toastSuccess, error: toastError } = useToast();
   const [formData, setFormData] = useState({ email: '', password: '', rememberMe: false });
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState('');
   const [platformSettings, setPlatformSettings] = useState(null);
 
   useEffect(() => {
@@ -47,20 +48,22 @@ const SignIn = () => {
         ...prev, 
         [name]: type === 'checkbox' ? checked : value 
     }));
-    if (error) setError('');
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsLoading(true);
-    setError('');
 
     try {
         await login(formData.email, formData.password);
-        navigate('/'); 
+        toastSuccess('Login successful');
+        setTimeout(() => {
+          navigate('/'); 
+        }, 1000);
     } catch (err) {
-        setError(err.message || 'Failed to sign in');
-    } finally {
+        console.error("Login encountered error:", err);
+        const errorMessage = err.response?.data?.message || err.message || 'Failed to sign in';
+        toastError(errorMessage);
         setIsLoading(false);
     }
   };
@@ -74,12 +77,6 @@ const SignIn = () => {
       <form className="space-y-6" onSubmit={handleSubmit}>
          {/* Demo Credentials Alert */}
 
-
-        {error && (
-            <div className="rounded-md bg-red-50 p-3 border border-red-200 text-sm text-red-600 animate-in fade-in slide-in-from-top-2">
-                {error}
-            </div>
-        )}
 
         <Input
             label="Email"

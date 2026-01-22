@@ -1,80 +1,188 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import PageContainer from '../components/layout/PageContainer';
 import { Card } from '../components/ui/Card';
 import Button from '../components/common/Button';
 import Input from '../components/common/Input';
 import { useAuth } from '../context/AuthContext';
 import { User, Mail, Shield, Key } from 'lucide-react';
+import { authApi } from '../services/auth.api';
+import { useToast } from '../context/ToastContext';
 
 const Profile = () => {
     const { user } = useAuth();
+    const toast = useToast();
+    const [profileData, setProfileData] = useState(null);
+    const [username, setUsername] = useState('');
+    const [loading, setLoading] = useState(false);
+
+    useEffect(() => {
+        const userId = user?.id || user?.userId || user?._id;
+        console.log("Profile page user state:", user);
+        
+        if (userId) {
+            console.log("User ID found, fetching profile data for:", userId);
+            fetchProfileData(userId);
+        } else {
+            console.warn("User ID missing or user is null:", user);
+        }
+    }, [user]);
+
+    const fetchProfileData = async (idOfUser) => {
+        try {
+            const userId = idOfUser || user?.id; // Fallback
+            const response = await authApi.getUserData(userId);
+            if (response.success) {
+                setProfileData(response.data);
+                setUsername(response.data.username);
+            }
+        } catch (error) {
+            console.error("Failed to fetch user data", error);
+            toast.error("Failed to load profile data");
+        }
+    };
+
+    const handleUpdateUsername = async () => {
+        if (!username.trim()) {
+            toast.error("Username cannot be empty");
+            return;
+        }
+
+        const userId = user?.id || user?.userId || user?._id;
+        if (!userId) {
+            toast.error("User ID not found");
+            return;
+        }
+
+        setLoading(true);
+        try {
+            const response = await authApi.updateUsername(userId, username);
+            if (response.success) {
+                toast.success(response.data.message || "Username updated successfully");
+                setProfileData(prev => ({ ...prev, username: response.data.username }));
+                setUsername(response.data.username);
+            }
+        } catch (error) {
+            console.error("Update failed", error);
+            toast.error(error.response?.data?.message || "Failed to update username");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const [passwords, setPasswords] = useState({
+        current: '',
+        new: '',
+        confirm: ''
+    });
+
+    const handlePasswordChange = (e) => {
+        const { name, value } = e.target;
+        setPasswords(prev => ({ ...prev, [name]: value }));
+    };
+
+    const handleUpdatePassword = async () => {
+        if (!passwords.new) {
+            toast.error("New password cannot be empty");
+            return;
+        }
+        if (passwords.new !== passwords.confirm) {
+            toast.error("New passwords do not match");
+            return;
+        }
+        // Optional: length check
+        if (passwords.new.length < 6) {
+            toast.error("Password should be at least 6 characters");
+            return;
+        }
+
+        setLoading(true);
+        try {
+            const response = await authApi.updatePassword(passwords.new);
+            if (response.success) {
+                toast.success(response.message || "Password updated successfully");
+                setPasswords({ current: '', new: '', confirm: '' });
+            }
+        } catch (error) {
+            console.error("Password update failed", error);
+            toast.error(error.response?.data?.message || "Failed to update password");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const displayUser = profileData || user;
 
     return (
         <PageContainer title="Profile" subtitle="Manage your personal information">
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {/* Profile Overview Card */}
-                <div className="lg:col-span-1">
-                    <Card className="p-6 flex flex-col items-center text-center">
-                        <div className="w-24 h-24 bg-purple-100 rounded-full flex items-center justify-center text-purple-600 mb-4">
-                            <span className="text-3xl font-bold">
-                                {user?.first_name?.[0] || user?.email?.[0]?.toUpperCase() || 'U'}
-                            </span>
+            <div className="space-y-6">
+            <div className="mb-8">
+                {/* Profile Header Banner */}
+                <div className="h-28 w-full bg-gradient-to-r from-purple-600 to-indigo-600 rounded-xl shadow-sm"></div>
+                
+                {/* Profile Info Section */}
+                <div className="px-8">
+                    <div className="flex items-end">
+                        {/* Avatar - Negative margin to overlap banner */}
+                        <div className="-mt-16 relative">
+                            <div className="w-32 h-32 bg-white rounded-full p-1 shadow-lg">
+                                <div className="w-full h-full bg-purple-100 rounded-full flex items-center justify-center text-purple-600">
+                                    <span className="text-4xl font-bold">
+                                        {displayUser?.username?.[0]?.toUpperCase() || displayUser?.email?.[0]?.toUpperCase() || 'U'}
+                                    </span>
+                                </div>
+                            </div>
                         </div>
-                        <h2 className="text-xl font-bold text-gray-900">
-                            {user?.first_name} {user?.last_name}
-                        </h2>
-                        <p className="text-gray-500 text-sm mb-4">{user?.email}</p>
                         
-                        <div className="w-full border-t border-gray-100 pt-4 mt-2">
-                             <div className="flex justify-between items-center py-2">
-                                <span className="text-sm text-gray-500">Role</span>
-                                <span className="text-sm font-medium bg-purple-50 text-purple-700 px-3 py-1 rounded-full">
-                                    {user?.role?.name || 'User'}
+                        {/* User Details */}
+                        <div className="ml-6 mb-4">
+                            <h2 className="text-2xl font-bold text-gray-900">{displayUser?.username}</h2>
+                            <p className="text-gray-500 mb-2">{displayUser?.email}</p>
+                            <div className="flex gap-2">
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
+                                    {displayUser?.role?.name || 'User'}
                                 </span>
-                             </div>
-                             <div className="flex justify-between items-center py-2">
-                                <span className="text-sm text-gray-500">Status</span>
-                                <span className="text-sm font-medium text-green-600">Active</span>
-                             </div>
+                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${displayUser?.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                                    {displayUser?.isActive ? 'Active' : 'Inactive'}
+                                </span>
+                            </div>
                         </div>
-                    </Card>
+                    </div>
                 </div>
+            </div>
 
-                {/* Edit Profile Form */}
-                <div className="lg:col-span-2 space-y-6">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    {/* Personal Information */}
                     <Card className="p-6">
                         <div className="flex items-center gap-2 mb-6 pb-4 border-b border-gray-100">
                             <User className="w-5 h-5 text-gray-400" />
                             <h3 className="text-lg font-semibold text-gray-900">Personal Information</h3>
                         </div>
                         
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="space-y-6">
                             <Input 
-                                label="First Name" 
-                                placeholder="Enter first name" 
-                                defaultValue={user?.first_name}
+                                label="Username" 
+                                placeholder="Enter username" 
+                                value={username}
+                                onChange={(e) => setUsername(e.target.value)}
                             />
+                            
                             <Input 
-                                label="Last Name" 
-                                placeholder="Enter last name" 
-                                defaultValue={user?.last_name}
+                                label="Email Address" 
+                                icon={Mail}
+                                value={displayUser?.email || ''}
+                                disabled
+                                helperText="Email address cannot be changed"
                             />
-                            <div className="md:col-span-2">
-                                <Input 
-                                    label="Email Address" 
-                                    icon={Mail}
-                                    defaultValue={user?.email}
-                                    disabled
-                                    helperText="Email address cannot be changed"
-                                />
+
+                            <div className="flex justify-end pt-2">
+                                <Button onClick={handleUpdateUsername} disabled={loading}>
+                                    {loading ? 'Saving...' : 'Save Changes'}
+                                </Button>
                             </div>
-                        </div>
-                        
-                        <div className="mt-6 flex justify-end">
-                            <Button>Save Changes</Button>
                         </div>
                     </Card>
 
+                    {/* Security */}
                     <Card className="p-6">
                         <div className="flex items-center gap-2 mb-6 pb-4 border-b border-gray-100">
                             <Shield className="w-5 h-5 text-gray-400" />
@@ -86,28 +194,39 @@ const Profile = () => {
                             
                             <Input 
                                 type="password"
+                                name="current"
                                 label="Current Password" 
                                 icon={Key}
                                 placeholder="Enter current password"
+                                value={passwords.current}
+                                onChange={handlePasswordChange}
                             />
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <Input 
-                                    type="password"
-                                    label="New Password" 
-                                    icon={Key}
-                                    placeholder="Enter new password"
-                                />
-                                <Input 
-                                    type="password"
-                                    label="Confirm New Password" 
-                                    icon={Key}
-                                    placeholder="Confirm new password"
-                                />
-                            </div>
-                        </div>
+                            
+                            <Input 
+                                type="password"
+                                name="new"
+                                label="New Password" 
+                                icon={Key}
+                                placeholder="Enter new password"
+                                value={passwords.new}
+                                onChange={handlePasswordChange}
+                            />
+                            
+                            <Input 
+                                type="password"
+                                name="confirm"
+                                label="Confirm New Password" 
+                                icon={Key}
+                                placeholder="Confirm new password"
+                                value={passwords.confirm}
+                                onChange={handlePasswordChange}
+                            />
 
-                        <div className="mt-6 flex justify-end">
-                            <Button variant="outline">Update Password</Button>
+                            <div className="flex justify-end pt-2">
+                                <Button variant="outline" onClick={handleUpdatePassword} disabled={loading}>
+                                    Update Password
+                                </Button>
+                            </div>
                         </div>
                     </Card>
                 </div>
