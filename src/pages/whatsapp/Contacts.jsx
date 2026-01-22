@@ -25,7 +25,7 @@ const Contacts = () => {
     const fetchContacts = async () => {
         try {
             setLoading(true);
-            const response = await leadsApi.getLeads();
+            const response = await leadsApi.getLeads(); 
             if (response && response.data) {
                 // Map API response to our internal structure
                 // API structure: { entryId, createdAt, fields: { ... } }
