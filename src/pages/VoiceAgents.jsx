@@ -32,6 +32,7 @@ const VoiceAgents = () => {
     const [modalMode, setModalMode] = useState('create'); // 'create' | 'view' | 'edit'
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [selectedAgentId, setSelectedAgentId] = useState(null);
+    const [isGenerated, setIsGenerated] = useState(false); // Track if prompt is generated
     
     // Form State
     const initialFormState = {
@@ -75,13 +76,34 @@ const VoiceAgents = () => {
         }
 
         setIsLoading(true);
+        console.log("loadAgents - User Object:", user);
+        console.log("loadAgents - User Role:", user?.role);
+        
         try {
-            const response = await agentApi.getVoiceAgents(userId);
-            if (response.data && Array.isArray(response.data)) {
+            let response;
+            const role = user?.role?.name || user?.role || '';
+            const roleName = String(role).toUpperCase();
+            
+            console.log("Detected Role Name:", roleName);
+
+            // Check if user is admin (assuming role_id 1 is admin or role name 'admin')
+            if (roleName === 'SUPER_ADMIN' || roleName === 'ADMIN' || roleName === 'SUPERADMIN' || user?.role_id === 1 || user?.roleId === 1) {
+                 response = await agentApi.getAdminVoiceAgents();
+            } else {
+                 response = await agentApi.getVoiceAgents(userId);
+            }
+            
+            if (response?.data?.agents && Array.isArray(response.data.agents)) {
+                 // Handle Admin API structure: { data: { agents: [...] } }
+                 setAgents(response.data.agents);
+            } else if (response?.data && Array.isArray(response.data)) {
+                // Handle Standard API structure: { data: [...] }
                 setAgents(response.data);
             } else if (Array.isArray(response)) {
+                // Handle Direct Array: [...]
                 setAgents(response); 
             } else {
+                console.warn("Unexpected API response structure:", response);
                 setAgents([]);
             }
         } catch (e) {
@@ -95,6 +117,7 @@ const VoiceAgents = () => {
 
     const handleOpenModal = async (mode, agent = null) => {
         setModalMode(mode);
+        setIsGenerated(false);
         
         if (agent) {
              const agentId = agent.id || agent.agent_id; // Use DB ID for fetching
@@ -157,41 +180,123 @@ const VoiceAgents = () => {
         setIsModalOpen(true);
     };
 
+    const convertToSnakeCase = (str) => {
+        return str.trim().toLowerCase().replace(/\s+/g, '_');
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         setIsSubmitting(true);
         try {
-            // Construct Payload based on JSON structure
-            const payload = {
-                agent_name: formData.agentName,
-                voice_id: formData.voice,
-                max_call_duration_ms: parseInt(formData.maxCallDuration, 10) * 60000,
-                voicemail_option: formData.voiceMailMessage ? {
-                    action: {
-                        type: "static_text",
-                        text: formData.voiceMailMessage
-                    }
-                } : null,
-                // Add other fields if backend supports them or if they map to specific JSON keys
-            };
-
             if (modalMode === 'create') {
-                console.log('Generating Agent:', payload);
-                await retellApi.generateAgent(payload); // Note: verify if generateAgent expects this structure or the old one. Assuming new structure based on user request.
-                success('Agent generated successfully');
+                if (!isGenerated) {
+                    // --- STEP 1: GENERATE PROMPT ---
+                    const fieldsToExtract = formData.callerData
+                        ? formData.callerData.split(',').map(f => convertToSnakeCase(f)).filter(Boolean)
+                        : [];
+
+                    const generatePayload = {
+                        raw_text: formData.completeMessage, 
+                        agent_name: formData.agentName,
+                        company_name: formData.orgName,
+                        fields_to_extract: fieldsToExtract
+                    };
+
+                    console.log('Generating Agent Prompt:', generatePayload);
+                    const response = await retellApi.generateAgent(generatePayload);
+                    
+                    const prompt = response.structured_prompt || response.data?.structured_prompt;
+
+                    if (prompt) {
+                        setFormData(prev => ({
+                            ...prev,
+                            completeMessage: prompt 
+                        }));
+                        setIsGenerated(true); 
+                        success('Agent prompt generated! Please review and confirm.');
+                    } else {
+                        toastError('Failed to generate prompt. Please try again.');
+                    }
+                } else {
+                    // --- STEP 2: CREATE AGENT ---
+                    const fieldsToExtract = formData.callerData
+                        ? formData.callerData.split(',').map(f => {
+                            const snakeName = convertToSnakeCase(f);
+                            return {
+                                type: "string", 
+                                name: snakeName,
+                                description: `Extract the user's ${f}`
+                            };
+                        })
+                        : [];
+
+                    const createPayload = {
+                        userId: user?.id || user?.userId || user?._id,
+                        llm_data: {
+                            general_prompt: formData.completeMessage,
+                            general_tools: [
+                                {
+                                    name: "end_call",
+                                    type: "end_call",
+                                    description: "Ends the call when the conversation is complete..."
+                                },
+                                {
+                                    type: "extract_dynamic_variable",
+                                    name: "extract_user_details",
+                                    description: "Extract the user's details...",
+                                    variables: fieldsToExtract
+                                }
+                            ],
+                            start_speaker: formData.whoStarts
+                        },
+                        agent_data: {
+                            agent_name: formData.agentName,
+                            max_call_duration_ms: parseInt(formData.maxCallDuration, 10) * 60000,
+                            responsiveness: 1,
+                            voice_id: formData.voice,
+                            voicemail_option: formData.voiceMailMessage ? {
+                                action: {
+                                    type: "static_text",
+                                    text: formData.voiceMailMessage
+                                }
+                            } : null,
+                            is_published: true,
+                            end_call_after_silence_ms: 25000
+                        }
+                    };
+
+                    console.log('Creating Agent:', createPayload);
+                    await retellApi.createAgent(createPayload);
+                    success('Agent created successfully');
+                    setIsModalOpen(false);
+                    setFormData(initialFormState);
+                    loadAgents();
+                }
             } else if (modalMode === 'edit') {
+                 // --- EDIT MODE ---
+                 const payload = {
+                    agent_name: formData.agentName,
+                    voice_id: formData.voice,
+                    max_call_duration_ms: parseInt(formData.maxCallDuration, 10) * 60000,
+                    voicemail_option: formData.voiceMailMessage ? {
+                        action: {
+                            type: "static_text",
+                            text: formData.voiceMailMessage
+                        }
+                    } : null,
+                 };
+
                  console.log('Updating Agent:', selectedAgentId, payload);
                  await agentApi.updateAgent(selectedAgentId, payload);
                  success('Agent updated successfully');
+                 setIsModalOpen(false);
+                 setFormData(initialFormState);
+                 loadAgents();
             }
-            
-            setIsModalOpen(false);
-            setFormData(initialFormState);
-            loadAgents();
 
         } catch (err) {
-            console.error("Agent save failed", err);
-            toastError(`Failed to ${modalMode === 'create' ? 'generate' : 'update'} agent.`);
+            console.error("Agent action failed", err);
+            toastError("An error occurred. Please try again.");
         } finally {
             setIsSubmitting(false);
         }
@@ -480,117 +585,129 @@ const VoiceAgents = () => {
                 isOpen={isModalOpen}
                 onClose={() => setIsModalOpen(false)}
                 title={modalTitle}
-                size="lg"
+                size="xl"
+                className="max-w-6xl"
             >
-                <form onSubmit={handleSubmit} className="space-y-6">
-                    
-                    {/* Event Title & Agent Name */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <Input 
-                            label="Event Title"
-                            required
-                            placeholder="e.g. Appointment Booking"
-                            value={formData.eventTitle}
-                            onChange={e => setFormData({...formData, eventTitle: e.target.value})}
-                            disabled={isReadOnly}
-                        />
-                        <Input 
-                            label="Agent Name"
-                            required
-                            placeholder="e.g. Sarah"
-                            value={formData.agentName}
-                            onChange={e => setFormData({...formData, agentName: e.target.value})}
-                            disabled={isReadOnly}
-                        />
-                    </div>
+                <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                        
+                        {/* LEFT COLUMN: Configuration (Span 7) */}
+                        <div className="lg:col-span-7 space-y-5">
+                             {/* Event Title & Agent Name */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                <Input 
+                                    label="Event Title"
+                                    required
+                                    placeholder="e.g. Appointment Booking"
+                                    value={formData.eventTitle}
+                                    onChange={e => setFormData({...formData, eventTitle: e.target.value})}
+                                    disabled={isReadOnly}
+                                />
+                                <Input 
+                                    label="Agent Name"
+                                    required
+                                    placeholder="e.g. Sarah"
+                                    value={formData.agentName}
+                                    onChange={e => setFormData({...formData, agentName: e.target.value})}
+                                    disabled={isReadOnly}
+                                />
+                            </div>
 
-                    {/* Organization & Max Duration */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <Input 
-                            label="Organization Name"
-                            disabled
-                            value={formData.orgName}
-                            className="bg-gray-50 text-gray-500"
-                        />
-                        <Input 
-                            label="Max Call Duration (Minutes)"
-                            type="number"
-                            required
-                            min="1"
-                            max="60"
-                            value={formData.maxCallDuration}
-                            onChange={e => setFormData({...formData, maxCallDuration: e.target.value})}
-                            disabled={isReadOnly}
-                        />
-                    </div>
+                            {/* Organization & Max Duration */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                <Input 
+                                    label="Organization Name"
+                                    disabled={isReadOnly}
+                                    value={formData.orgName}
+                                    onChange={e => setFormData({...formData, orgName: e.target.value})}
+                                />
+                                <Input 
+                                    label="Max Call Duration (Minutes)"
+                                    type="number"
+                                    required
+                                    min="1"
+                                    max="60"
+                                    value={formData.maxCallDuration}
+                                    onChange={e => setFormData({...formData, maxCallDuration: e.target.value})}
+                                    disabled={isReadOnly}
+                                />
+                            </div>
 
-                    {/* Who Starts & Voice */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <Select 
-                            label="Who should start?"
-                            required
-                            options={[
-                                { value: 'agent', label: 'Agent' },
-                                { value: 'user', label: 'User' }
-                            ]}
-                            value={formData.whoStarts}
-                            onChange={e => setFormData({...formData, whoStarts: e.target.value})}
-                            disabled={isReadOnly}
-                        />
-                        <div className="space-y-1">
-                            <label className="text-sm font-medium text-gray-700">Voice Selection <span className="text-red-500">*</span></label>
-                            <div 
-                                onClick={() => !isReadOnly && setIsVoiceModalOpen(true)}
-                                className={`
-                                    w-full px-3 py-2 border rounded-lg bg-white flex items-center justify-between cursor-pointer transition-colors
-                                    ${isReadOnly ? 'bg-gray-50 border-gray-200 cursor-not-allowed opacity-75' : 'border-gray-200 hover:border-gray-400 focus:ring-2 focus:ring-[#673DE6]/20'}
-                                `}
-                            >
-                                <span className={formData.voice ? 'text-gray-900' : 'text-gray-400'}>
-                                    {formData.voice || 'Select a voice...'}
-                                </span>
-                                <ChevronDown className="w-4 h-4 text-gray-400" />
+                            {/* Who Starts & Voice */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                <Select 
+                                    label="Who should start?"
+                                    required
+                                    options={[
+                                        { value: 'agent', label: 'Agent' },
+                                        { value: 'user', label: 'User' }
+                                    ]}
+                                    value={formData.whoStarts}
+                                    onChange={e => setFormData({...formData, whoStarts: e.target.value})}
+                                    disabled={isReadOnly}
+                                />
+                                <div className="space-y-1">
+                                    <label className="text-sm font-medium text-gray-700">Voice Selection <span className="text-red-500">*</span></label>
+                                    <div 
+                                        onClick={() => !isReadOnly && setIsVoiceModalOpen(true)}
+                                        className={`
+                                            w-full px-3 py-2 border rounded-lg bg-white flex items-center justify-between cursor-pointer transition-colors
+                                            ${isReadOnly ? 'bg-gray-50 border-gray-200 cursor-not-allowed opacity-75' : 'border-gray-200 hover:border-gray-400 focus:ring-2 focus:ring-[#673DE6]/20'}
+                                        `}
+                                    >
+                                        <span className={formData.voice ? 'text-gray-900' : 'text-gray-400'}>
+                                            {formData.voice || 'Select a voice...'}
+                                        </span>
+                                        <ChevronDown className="w-4 h-4 text-gray-400" />
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            {/* Voicemail */}
+                            <div className="space-y-1.5">
+                                <label className="text-sm font-medium text-[var(--color-text-secondary)]">Voicemail Message</label>
+                                <textarea 
+                                    rows="3"
+                                    placeholder="Message to leave if sent to voicemail..."
+                                    className="flex w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] disabled:cursor-not-allowed disabled:opacity-50"
+                                    value={formData.voiceMailMessage}
+                                    onChange={e => setFormData({...formData, voiceMailMessage: e.target.value})}
+                                    disabled={isReadOnly}
+                                />
+                            </div>
+
+                            {/* Data to Collect */}
+                            <div className="space-y-1.5">
+                                <label className="text-sm font-medium text-[var(--color-text-secondary)]">Data to Collect from Caller</label>
+                                <textarea 
+                                    rows="3"
+                                    placeholder="e.g. Name, Email, Preferred Time..."
+                                    className="flex w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] disabled:cursor-not-allowed disabled:opacity-50"
+                                    value={formData.callerData}
+                                    onChange={e => setFormData({...formData, callerData: e.target.value})}
+                                    disabled={isReadOnly}
+                                />
                             </div>
                         </div>
-                    </div>
 
-                    {/* Text Areas */}
-                    <div className="space-y-4">
-                        <div className="space-y-1.5">
-                            <label className="text-sm font-medium text-[var(--color-text-secondary)]">Voicemail Message</label>
-                            <textarea 
-                                rows="2"
-                                placeholder="Message to leave if sent to voicemail..."
-                                className="flex w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] disabled:cursor-not-allowed disabled:opacity-50"
-                                value={formData.voiceMailMessage}
-                                onChange={e => setFormData({...formData, voiceMailMessage: e.target.value})}
-                                disabled={isReadOnly}
-                            />
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <label className="text-sm font-medium text-[var(--color-text-secondary)]">Data to Collect from Caller</label>
-                            <textarea 
-                                rows="2"
-                                placeholder="e.g. Name, Email, Preferred Time..."
-                                className="flex w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] disabled:cursor-not-allowed disabled:opacity-50"
-                                value={formData.callerData}
-                                onChange={e => setFormData({...formData, callerData: e.target.value})}
-                                disabled={isReadOnly}
-                            />
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <label className="text-sm font-medium text-[var(--color-text-secondary)]">Complete Message / Objective</label>
-                            <textarea 
-                                rows="3"
-                                required
-                                placeholder="Describe the full objective and flow of the call..."
-                                className="flex w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] disabled:cursor-not-allowed disabled:opacity-50"
-                                value={formData.completeMessage}
-                                onChange={e => setFormData({...formData, completeMessage: e.target.value})}
-                                disabled={isReadOnly}
-                            />
+                        {/* RIGHT COLUMN: Prompt (Span 5) */}
+                        <div className="lg:col-span-5 flex flex-col min-h-[500px]">
+                            <div className="space-y-1.5 flex flex-col h-full">
+                                <label className="text-sm font-medium text-[var(--color-text-secondary)]">Complete Message / Objective</label>
+                                <div className="relative flex-1">
+                                    <textarea 
+                                        required
+                                        placeholder="Describe the full objective and flow of the call..."
+                                        className="absolute inset-0 w-full h-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm font-mono placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] disabled:cursor-not-allowed disabled:opacity-50 resize-none leading-relaxed"
+                                        value={formData.completeMessage}
+                                        onChange={e => setFormData({...formData, completeMessage: e.target.value})}
+                                        disabled={isReadOnly}
+                                    />
+                                </div>
+                                <p className="text-xs text-gray-400 italic">
+                                    The AI agent uses this objective to structure the conversation.
+                                </p>
+                            </div>
                         </div>
                     </div>
 
@@ -615,7 +732,7 @@ const VoiceAgents = () => {
                                 ) : (
                                     <>
                                         {modalMode === 'create' ? <Play className="w-4 h-4" /> : <Edit2 className="w-4 h-4" />} 
-                                        {modalMode === 'create' ? 'Generate Agent' : 'Save Changes'}
+                                        {modalMode === 'create' ? (!isGenerated ? 'Generate Agent' : 'Create Agent') : 'Save Changes'}
                                     </>
                                 )}
                             </Button>

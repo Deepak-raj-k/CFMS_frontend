@@ -4,13 +4,16 @@ import api from './api';
 export const retellApi = {
     generateAgent: async (payload) => {
         // Expected payload: { eventTitle, agentName, orgName, maxCallDuration, whoStarts, voice, voiceMailMessage, callerData, completeMessage }
-        return api.post('/retell/generate', payload);
+        return api.post('/voice-ops/generate', payload);
     },
     getLlm: async (llmId) => {
-        return api.get(`/retell/llm/${llmId}`);
+        return api.get(`/voice-ops/llm/${llmId}`);
+    },
+    createAgent: async (payload) => {
+        return api.post('/voice-ops/create-agent', payload);
     },
     startBatchCall: async (payload) => {
-        return api.post('/retell/start-batch-call', payload);
+        return api.post('/voice-ops/start-batch-call', payload);
     },
     getVoices: async () => {
         const response = await fetch('https://api.retellai.com/list-voices', {

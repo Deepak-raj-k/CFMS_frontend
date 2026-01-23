@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import PageContainer from '../components/layout/PageContainer';
 import { Card } from '../components/ui/Card';
 import Button from '../components/common/Button';
 import Input from '../components/common/Input';
 import PasswordInput from '../components/auth/PasswordInput';
+import Modal from '../components/common/Modal'; // Import Modal
 import { useAuth } from '../context/AuthContext';
 import { User, Mail, Shield, Key } from 'lucide-react';
 import { authApi } from '../services/auth.api';
@@ -15,6 +16,14 @@ const Profile = () => {
     const [profileData, setProfileData] = useState(null);
     const [username, setUsername] = useState('');
     const [loading, setLoading] = useState(false);
+    
+    // OTP & Password Update State
+    const [isOtpModalOpen, setIsOtpModalOpen] = useState(false);
+    const [otpLoading, setOtpLoading] = useState(false);
+    const [otpSent, setOtpSent] = useState(false);
+    const [otp, setOtp] = useState(['', '', '', '', '', '']);
+    const otpInputRefs = useRef([]);
+    const [newPasswords, setNewPasswords] = useState({ new: '', confirm: '' });
 
     useEffect(() => {
         const userId = user?.id || user?.userId || user?._id;
@@ -70,44 +79,96 @@ const Profile = () => {
         }
     };
 
-    const [passwords, setPasswords] = useState({
-        current: '',
-        new: '',
-        confirm: ''
-    });
+    // --- OTP & Password Logic ---
 
-    const handlePasswordChange = (e) => {
-        const { name, value } = e.target;
-        setPasswords(prev => ({ ...prev, [name]: value }));
+    const handleInitiatePasswordUpdate = async () => {
+        const email = user?.email || profileData?.email;
+        if (!email) {
+            toast.error("User email not found");
+            return;
+        }
+        
+        setIsOtpModalOpen(true);
+        setOtpSent(false);
+        setOtpLoading(true);
+        setOtp(['', '', '', '', '', '']); // Reset OTP
+        setNewPasswords({ new: '', confirm: '' }); // Reset Passwords
+
+        try {
+            const response = await authApi.sendOtp(email);
+            if (response.success || response.data?.success) {
+                toast.success(response.data?.message || response.message || "OTP sent successfully");
+                setOtpSent(true);
+            } else {
+                toast.error("Failed to send OTP");
+            }
+        } catch (error) {
+            console.error("OTP send failed", error);
+            toast.error("Failed to send OTP");
+        } finally {
+            setOtpLoading(false);
+        }
     };
 
-    const handleUpdatePassword = async () => {
-        if (!passwords.new) {
+    const handleOtpChange = (index, value) => {
+        if (isNaN(value)) return;
+        const newOtp = [...otp];
+        newOtp[index] = value;
+        setOtp(newOtp);
+
+        // Auto-focus next input
+        if (value && index < 5) {
+            otpInputRefs.current[index + 1]?.focus();
+        }
+    };
+
+    const handleOtpKeyDown = (index, e) => {
+        if (e.key === 'Backspace' && !otp[index] && index > 0) {
+            otpInputRefs.current[index - 1]?.focus();
+        }
+    };
+
+    const handleNewPasswordChange = (e) => {
+        const { name, value } = e.target;
+        setNewPasswords(prev => ({ ...prev, [name]: value }));
+    };
+
+    const handleFinalizePasswordUpdate = async () => {
+        const otpValue = otp.join('');
+        if (otpValue.length !== 6) {
+            toast.error("Please enter a valid 6-digit OTP");
+            return;
+        }
+        if (!newPasswords.new) {
             toast.error("New password cannot be empty");
             return;
         }
-        if (passwords.new !== passwords.confirm) {
-            toast.error("New passwords do not match");
-            return;
-        }
-        // Optional: length check
-        if (passwords.new.length < 6) {
-            toast.error("Password should be at least 6 characters");
+        if (newPasswords.new !== newPasswords.confirm) {
+            toast.error("Passwords do not match");
             return;
         }
 
-        setLoading(true);
+        const email = user?.email || profileData?.email;
+        setOtpLoading(true);
+
         try {
-            const response = await authApi.updatePassword(passwords.new);
+            const payload = {
+                email: email,
+                otp: otpValue,
+                password: newPasswords.new
+            };
+            const response = await authApi.updatePassword(payload);
+            
             if (response.success) {
-                toast.success(response.message || "Password updated successfully");
-                setPasswords({ current: '', new: '', confirm: '' });
-            }
+                toast.success(response.data?.message || response.message || "Password updated successfully");
+                setIsOtpModalOpen(false);
+            } 
         } catch (error) {
             console.error("Password update failed", error);
-            toast.error(error.response?.data?.message || "Failed to update password");
+            const msg = error.response?.data?.message || "Failed to verify OTP or update password";
+            toast.error(msg);
         } finally {
-            setLoading(false);
+            setOtpLoading(false);
         }
     };
 
@@ -176,7 +237,10 @@ const Profile = () => {
                             />
 
                             <div className="flex justify-end pt-2">
-                                <Button onClick={handleUpdateUsername} disabled={loading}>
+                                <Button 
+                                    onClick={handleUpdateUsername} 
+                                    disabled={loading || !username || username === profileData?.username}
+                                >
                                     {loading ? 'Saving...' : 'Save Changes'}
                                 </Button>
                             </div>
@@ -191,34 +255,10 @@ const Profile = () => {
                         </div>
                         
                         <div className="space-y-4">
-                            <p className="text-sm text-gray-500 mb-4">Change your password to keep your account secure.</p>
+                            <p className="text-sm text-gray-500 mb-4">Update your password securely using One-Time Password (OTP) verification.</p>
                             
-                            <PasswordInput 
-                                name="current"
-                                label="Current Password" 
-                                placeholder="Enter current password"
-                                value={passwords.current}
-                                onChange={handlePasswordChange}
-                            />
-                            
-                            <PasswordInput 
-                                name="new"
-                                label="New Password" 
-                                placeholder="Enter new password"
-                                value={passwords.new}
-                                onChange={handlePasswordChange}
-                            />
-                            
-                            <PasswordInput 
-                                name="confirm"
-                                label="Confirm New Password" 
-                                placeholder="Confirm new password"
-                                value={passwords.confirm}
-                                onChange={handlePasswordChange}
-                            />
-
-                            <div className="flex justify-end pt-2">
-                                <Button variant="outline" onClick={handleUpdatePassword} disabled={loading}>
+                            <div className="flex justify-start">
+                                <Button variant="outline" onClick={handleInitiatePasswordUpdate} disabled={loading}>
                                     Update Password
                                 </Button>
                             </div>
@@ -226,6 +266,68 @@ const Profile = () => {
                     </Card>
                 </div>
             </div>
+
+            {/* OTP & Password Update Modal */}
+            <Modal
+                isOpen={isOtpModalOpen}
+                onClose={() => setIsOtpModalOpen(false)}
+                title="Verify OTP & Update Password"
+                size="md"
+            >
+                <div className="space-y-6">
+                    <div className="text-center">
+                        <p className="text-sm text-gray-600 mb-4">
+                            We have sent a 6-digit OTP to <strong>{displayUser?.email}</strong>. 
+                            Please enter it below to verify your identity.
+                        </p>
+                        
+                        {/* OTP Input Grid */}
+                        <div className="flex justify-center gap-2 mb-6">
+                            {otp.map((digit, index) => (
+                                <input
+                                    key={index}
+                                    ref={el => otpInputRefs.current[index] = el}
+                                    type="text"
+                                    maxLength="1"
+                                    className="w-10 h-12 text-center text-xl font-bold border border-gray-300 rounded-lg focus:border-purple-600 focus:ring-1 focus:ring-purple-600 outline-none transition-all"
+                                    value={digit}
+                                    onChange={(e) => handleOtpChange(index, e.target.value)}
+                                    onKeyDown={(e) => handleOtpKeyDown(index, e)}
+                                />
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* New Password Inputs */}
+                    <div className="space-y-4 border-t border-gray-100 pt-4">
+                        <PasswordInput 
+                            name="new"
+                            label="New Password" 
+                            placeholder="Enter new password"
+                            value={newPasswords.new}
+                            onChange={handleNewPasswordChange}
+                        />
+                        <PasswordInput 
+                            name="confirm"
+                            label="Confirm Password" 
+                            placeholder="Confirm new password"
+                            value={newPasswords.confirm}
+                            onChange={handleNewPasswordChange}
+                        />
+                    </div>
+
+                    <div className="flex justify-end pt-2">
+                         <div className="flex gap-3">
+                             <Button variant="outline" onClick={() => setIsOtpModalOpen(false)}>
+                                 Cancel
+                             </Button>
+                             <Button onClick={handleFinalizePasswordUpdate} disabled={otpLoading || !otpSent}>
+                                 {otpLoading ? 'Verifying & Updating...' : 'Verify & Update'}
+                             </Button>
+                         </div>
+                    </div>
+                </div>
+            </Modal>
         </PageContainer>
     );
 };

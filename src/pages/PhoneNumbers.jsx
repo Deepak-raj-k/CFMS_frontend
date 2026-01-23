@@ -5,8 +5,9 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '.
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Input } from '../components/ui/Input';
+import { Modal } from '../components/ui/Modal';
 import { retellApi } from '../services/retell.api';
-import { Phone, Search, Plus, RefreshCw, MoreVertical, Settings, Filter, User } from 'lucide-react';
+import { Phone, Search, Plus, RefreshCw, MoreVertical, Settings, Filter, User, Eye } from 'lucide-react';
 import { cn } from '../utils/cn';
 
 import BuyNumberModal from '../components/BuyNumberModal';
@@ -18,6 +19,10 @@ const PhoneNumbers = () => {
     const [searchQuery, setSearchQuery] = useState('');
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [isBuyModalOpen, setIsBuyModalOpen] = useState(false);
+    
+    // View Modal State
+    const [selectedPhone, setSelectedPhone] = useState(null);
+    const [isViewModalOpen, setIsViewModalOpen] = useState(false);
 
     useEffect(() => {
         fetchData();
@@ -53,6 +58,11 @@ const PhoneNumbers = () => {
     const handleRefresh = () => {
         setIsRefreshing(true);
         fetchData();
+    };
+
+    const handleView = (phone) => {
+        setSelectedPhone(phone);
+        setIsViewModalOpen(true);
     };
 
     const filteredNumbers = phoneNumbers.filter(phone => 
@@ -208,9 +218,15 @@ const PhoneNumbers = () => {
                                             </span>
                                         </TableCell>
                                         <TableCell className="text-right">
-                                            <div className="flex justify-end">
-                                                <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                                                    <Settings className="w-4 h-4 text-gray-500 hover:text-gray-900" />
+                                            <div className="flex justify-end gap-1">
+                                                <Button 
+                                                    variant="ghost" 
+                                                    size="sm" 
+                                                    className="h-8 w-8 p-0 text-gray-500 hover:text-blue-600"
+                                                    onClick={() => handleView(phone)}
+                                                    title="View Details"
+                                                >
+                                                    <Eye className="w-4 h-4" />
                                                 </Button>
                                             </div>
                                         </TableCell>
@@ -226,6 +242,82 @@ const PhoneNumbers = () => {
                 isOpen={isBuyModalOpen}
                 onClose={() => setIsBuyModalOpen(false)}
             />
+
+            {/* View Details Modal */}
+            <Modal
+                isOpen={isViewModalOpen}
+                onClose={() => setIsViewModalOpen(false)}
+                title="Phone Number Details"
+            >
+                {selectedPhone && (
+                    <div className="space-y-6">
+                        <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-xl border border-gray-100">
+                            <div className="p-3 bg-white rounded-lg shadow-sm">
+                                <Phone className="w-6 h-6 text-[#673DE6]" />
+                            </div>
+                            <div>
+                                <h4 className="text-lg font-bold text-gray-900 font-mono">{selectedPhone.phone_number_pretty}</h4>
+                                <p className="text-sm text-gray-500 font-mono">{selectedPhone.phone_number}</p>
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-1">
+                                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Nickname</label>
+                                <p className="text-gray-900 font-medium">{selectedPhone.nickname || 'N/A'}</p>
+                            </div>
+                            <div className="space-y-1">
+                                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Type</label>
+                                <p className="text-gray-900 font-medium capitalize">{selectedPhone.phone_number_type}</p>
+                            </div>
+                            <div className="space-y-1">
+                                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Last Modified</label>
+                                <p className="text-gray-900 font-medium">{new Date(selectedPhone.last_modification_timestamp).toLocaleString()}</p>
+                            </div>
+                            <div className="space-y-1">
+                                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Area Code</label>
+                                <p className="text-gray-900 font-medium">{selectedPhone.area_code || 'N/A'}</p>
+                            </div>
+                        </div>
+
+                        <div className="space-y-3 pt-4 border-t border-gray-100">
+                            <h5 className="font-semibold text-gray-900">Agent Configuration</h5>
+                            
+                            <div className="grid grid-cols-1 gap-3">
+                                <div className="p-3 border border-gray-200 rounded-lg">
+                                    <label className="text-xs text-gray-500 mb-1 block">Inbound Agent</label>
+                                    <div className="flex items-center gap-2">
+                                        <User className="w-4 h-4 text-gray-400" />
+                                        <span className="font-medium">
+                                            {agentsMap[selectedPhone.inbound_agent_id] || 'Not Assigned'}
+                                        </span>
+                                    </div>
+                                    {selectedPhone.inbound_agent_id && (
+                                        <div className="text-xs text-gray-400 mt-1 font-mono">{selectedPhone.inbound_agent_id}</div>
+                                    )}
+                                </div>
+
+                                <div className="p-3 border border-gray-200 rounded-lg">
+                                    <label className="text-xs text-gray-500 mb-1 block">Outbound Agent</label>
+                                    <div className="flex items-center gap-2">
+                                        <User className="w-4 h-4 text-gray-400" />
+                                        <span className="font-medium">
+                                            {agentsMap[selectedPhone.outbound_agent_id] || 'Not Assigned'}
+                                        </span>
+                                    </div>
+                                    {selectedPhone.outbound_agent_id && (
+                                        <div className="text-xs text-gray-400 mt-1 font-mono">{selectedPhone.outbound_agent_id}</div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex justify-end pt-2">
+                            <Button variant="outline" onClick={() => setIsViewModalOpen(false)}>Close</Button>
+                        </div>
+                    </div>
+                )}
+            </Modal>
         </PageContainer>
     );
 };

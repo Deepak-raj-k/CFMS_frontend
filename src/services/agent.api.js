@@ -19,6 +19,22 @@ export const agentApi = {
             throw error;
         }
     },
+    getAdminVoiceAgents: async () => {
+        try {
+            return await api.get('/voice-agents/admin');
+        } catch (error) {
+            console.error("Failed to fetch admin voice agents", error);
+            throw error;
+        }
+    },
+    syncVoiceAgents: async () => {
+        try {
+            return await api.get('/voice-agents/sync');
+        } catch (error) {
+            console.error("Failed to sync voice agents", error);
+            throw error;
+        }
+    },
     getUserAgents: async (userId) => {
         try {
             return await api.get(`/voice-agents/useragents/${userId}`);

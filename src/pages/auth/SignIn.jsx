@@ -8,6 +8,7 @@ import PasswordInput from '../../components/auth/PasswordInput';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { platformSettingsApi } from '../../services/platformSettings.api';
+import { agentApi } from '../../services/agent.api';
 import { API_URL } from '../../services/api';
 
 const SignIn = () => {
@@ -56,6 +57,14 @@ const SignIn = () => {
 
     try {
         await login(formData.email, formData.password);
+        
+        // Sync voice agents
+        try {
+            await agentApi.syncVoiceAgents();
+        } catch (syncError) {
+            console.warn("Voice agent sync failed:", syncError);
+        }
+
         toastSuccess('Login successful');
         setTimeout(() => {
           navigate('/'); 

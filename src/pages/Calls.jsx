@@ -8,8 +8,12 @@ import Input from '../components/common/Input';
 import Select from '../components/common/Select';
 import { Plus, Users, Upload, FileText, Clock, Minus, FileDown, Calendar, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import { retellApi } from '../services/retell.api';
+import { countryCodes } from '../constants/countryCodes';
+import { useAuth } from '../context/AuthContext';
+import { agentApi } from '../services/agent.api';
 
 const Calls = () => {
+  const { user } = useAuth();
   const [batchCalls, setBatchCalls] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -23,9 +27,29 @@ const Calls = () => {
   const [sendTime, setSendTime] = useState('now'); // 'now' | 'schedule'
   const [concurrency, setConcurrency] = useState(1);
 
-  // Fetch batch calls on mount
+  // Agent Selection State
+  const [agentsList, setAgentsList] = useState([]);
+  const [selectedAgent, setSelectedAgent] = useState(null);
+  const [isAgentModalOpen, setIsAgentModalOpen] = useState(false);
+  const [agentSearchQuery, setAgentSearchQuery] = useState('');
+  const [isAgentsLoading, setIsAgentsLoading] = useState(false);
+
+  const [isViewBatchModalOpen, setIsViewBatchModalOpen] = useState(false);
+  const [viewBatchData, setViewBatchData] = useState([]);
+  const [isViewLoading, setIsViewLoading] = useState(false);
+
+  const [fromNumbers, setFromNumbers] = useState([]);
+  const [selectedFromNumber, setSelectedFromNumber] = useState('');
+
+  // Country Selection State
+  const [isCountryModalOpen, setIsCountryModalOpen] = useState(false);
+  const [selectedCountry, setSelectedCountry] = useState(countryCodes.find(c => c.code === 'US') || countryCodes[0]);
+  const [countrySearchQuery, setCountrySearchQuery] = useState('');
+
+  // Fetch data on mount
   useEffect(() => {
     fetchBatchCalls();
+    fetchPhoneNumbers();
   }, []);
 
   const fetchBatchCalls = async () => {
@@ -41,24 +65,102 @@ const Calls = () => {
     }
   };
 
-  // Dummy agents for dropdown
-  const agents = [
-      { label: 'Support Bot 1', value: '1' },
-      { label: 'Sales Bot', value: '2' },
-      { label: 'Receptionist Agent', value: '3' }
-  ];
+  const handleViewBatch = async (batchCall) => {
+      console.log("View Batch Clicked:", batchCall);
+      setIsViewBatchModalOpen(true);
+      setIsViewLoading(true);
+      setViewBatchData([]);
+      
+      try {
+          const url = batchCall.tasks_url || batchCall.trigger_data_url || batchCall.recipient_data_url;
+          console.log("Data URL derived:", url);
+          
+          if (url) {
+              console.log("Fetching from URL...");
+              const response = await fetch(url);
+              console.log("Response status:", response.status);
 
-  // Dummy data
-  const fromNumbers = [
-      { label: '+1 (555) 123-4567', value: '+15551234567' },
-      { label: '+1 (555) 987-6543', value: '+15559876543' }
-  ];
+              if (response.ok) {
+                  const data = await response.json();
+                  console.log("Data fetched:", data);
+                  setViewBatchData(Array.isArray(data) ? data : []);
+              } else {
+                  console.error("Failed to load batch data URL");
+              }
+          } else {
+             console.warn("No tasks_url or trigger_data_url found in batch object", batchCall);
+          }
 
-  const countryCodes = [
-      { label: 'US +1', value: '+1' },
-      { label: 'GB +44', value: '+44' },
-      { label: 'IN +91', value: '+91' }
-  ];
+      } catch (error) {
+          console.error("Failed to fetch batch view data", error);
+      } finally {
+          setIsViewLoading(false);
+      }
+  };
+
+  const fetchPhoneNumbers = async () => {
+      try {
+          const data = await retellApi.getPhoneNumbers();
+          if (Array.isArray(data)) {
+              const formatted = data.map(pt => ({
+                  label: pt.phone_number_pretty || pt.phone_number,
+                  value: pt.phone_number
+              }));
+              setFromNumbers(formatted);
+          }
+      } catch (err) {
+          console.error("Failed to fetch phone numbers", err);
+      }
+  };
+
+  const fetchAgents = async () => {
+    if (!user) return;
+    setIsAgentsLoading(true);
+    
+    console.log("fetchAgents - User Object:", user);
+    
+    try {
+        const userId = user.id || user.userId || user._id;
+        const role = user?.role?.name || user?.role || '';
+        const roleName = String(role).toUpperCase();
+        
+        console.log("Detected Role Name:", roleName);
+
+        let response;
+        const isAdmin = roleName === 'SUPER_ADMIN' || roleName === 'ADMIN' || roleName === 'SUPERADMIN' || user?.role_id === 1 || user?.roleId === 1;
+
+        if (isAdmin) {
+             response = await agentApi.getAdminVoiceAgents();
+        } else {
+             response = await agentApi.getVoiceAgents(userId);
+        }
+        
+        console.log("Agent Fetch Response:", response);
+
+        if (response?.data?.agents && Array.isArray(response.data.agents)) {
+             setAgentsList(response.data.agents);
+        } else if (response?.data && Array.isArray(response.data)) {
+             setAgentsList(response.data);
+        } else if (Array.isArray(response)) {
+             setAgentsList(response); 
+        } else {
+             console.warn("Unexpected API response structure:", response);
+             setAgentsList([]);
+        }
+
+    } catch (error) {
+        console.error("Failed to fetch agents", error);
+        setAgentsList([]);
+    } finally {
+        setIsAgentsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+      fetchAgents();
+  }, [user]);
+
+
 
   // Filter calls based on search query
   const filteredCalls = batchCalls.filter(call => 
@@ -181,7 +283,7 @@ const Calls = () => {
                     {call.send_now ? 'Immediate' : new Date(call.scheduled_timestamp).toLocaleString()}
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button variant="ghost" size="sm">View</Button>
+                    <Button variant="ghost" size="sm" onClick={() => handleViewBatch(call)}>View</Button>
                   </TableCell>
                 </TableRow>
               ))
@@ -276,17 +378,30 @@ const Calls = () => {
         }
       >
         <div className="space-y-4">
-            <Select 
-                label="Agent"
-                placeholder="Select an agent"
-                options={agents}
-                required
-            />
+            <div>
+                <label className="text-sm font-semibold text-slate-700 ml-1 block mb-1.5">
+                    Agent <span className="text-red-500">*</span>
+                </label>
+                <div 
+                    onClick={() => {
+                        setIsAgentModalOpen(true);
+                        fetchAgents();
+                    }}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm flex items-center justify-between cursor-pointer hover:border-gray-300 bg-white min-h-[40px]"
+                >
+                    <span className={selectedAgent ? "text-gray-900" : "text-gray-500"}>
+                        {selectedAgent ? selectedAgent.agent_name || 'Unnamed Agent' : "Select an agent"}
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-gray-400 rotate-90" />
+                </div>
+            </div>
             
             <Select 
                 label="From Number"
                 placeholder="Select a phone number"
                 options={fromNumbers}
+                value={selectedFromNumber}
+                onChange={(e) => setSelectedFromNumber(e.target.value)}
                 required
             />
 
@@ -296,12 +411,13 @@ const Calls = () => {
                 </label>
                 <div className="flex gap-2">
                     <div className="w-[120px]">
-                         <Select 
-                            options={countryCodes} 
-                            placeholder="+1"
-                            onChange={() => {}}
-                            className="w-full"
-                         />
+                         <div 
+                             onClick={() => setIsCountryModalOpen(true)}
+                             className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm flex items-center justify-between cursor-pointer hover:border-gray-300 bg-white"
+                         >
+                            <span className="truncate">{selectedCountry?.dial_code}</span>
+                            <ChevronRight className="w-4 h-4 text-gray-400 rotate-90" />
+                         </div>
                     </div>
                     <div className="flex-1">
                         <Input 
@@ -374,6 +490,8 @@ const Calls = () => {
                             label="From Number" 
                             options={fromNumbers}
                             placeholder="Select number"
+                            value={selectedFromNumber}
+                            onChange={(e) => setSelectedFromNumber(e.target.value)}
                             required
                         />
                     </div>
@@ -524,6 +642,156 @@ const Calls = () => {
                 </div>
             </div>
 
+        </div>
+      </Modal>
+
+      {/* Country Selection Modal */}
+      <Modal
+          isOpen={isCountryModalOpen}
+          onClose={() => setIsCountryModalOpen(false)}
+          title="Select Country"
+          size="md"
+      >
+          <div className="space-y-4">
+              <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                  <input
+                      type="text"
+                      placeholder="Search country or code..."
+                      value={countrySearchQuery}
+                      onChange={(e) => setCountrySearchQuery(e.target.value)}
+                      className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] focus:border-transparent text-sm"
+                      autoFocus
+                  />
+              </div>
+              
+              <div className="h-[400px] overflow-y-auto border border-gray-100 rounded-lg">
+                  {countryCodes.filter(c => 
+                      c.name.toLowerCase().includes(countrySearchQuery.toLowerCase()) || 
+                      c.dial_code.includes(countrySearchQuery) ||
+                      c.code.toLowerCase().includes(countrySearchQuery.toLowerCase())
+                  ).length === 0 ? (
+                      <div className="p-4 text-center text-gray-500 text-sm">No countries found</div>
+                  ) : (
+                      countryCodes.filter(c => 
+                          c.name.toLowerCase().includes(countrySearchQuery.toLowerCase()) || 
+                          c.dial_code.includes(countrySearchQuery) ||
+                          c.code.toLowerCase().includes(countrySearchQuery.toLowerCase())
+                      ).map((country) => (
+                          <button
+                              key={country.code}
+                              onClick={() => {
+                                  setSelectedCountry(country);
+                                  setIsCountryModalOpen(false);
+                                  setCountrySearchQuery('');
+                              }}
+                              className={`w-full text-left px-4 py-3 text-sm hover:bg-gray-50 flex items-center justify-between border-b border-gray-50 last:border-0 transition-colors ${selectedCountry?.code === country.code ? 'bg-blue-50 text-blue-700' : 'text-gray-700'}`}
+                          >
+                              <span className="flex items-center gap-2">
+                                  <span className="text-gray-900 font-medium w-8">{country.code}</span>
+                                  <span className="truncate">{country.name}</span>
+                              </span>
+                              <span className="text-gray-500 font-mono">{country.dial_code}</span>
+                          </button>
+                      ))
+                  )}
+              </div>
+          </div>
+      </Modal>
+
+      {/* Agent Selection Modal */}
+      <Modal
+          isOpen={isAgentModalOpen}
+          onClose={() => setIsAgentModalOpen(false)}
+          title="Select Agent"
+          size="md"
+      >
+          <div className="space-y-4">
+              <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                  <input
+                      type="text"
+                      placeholder="Search agent..."
+                      value={agentSearchQuery}
+                      onChange={(e) => setAgentSearchQuery(e.target.value)}
+                      className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] focus:border-transparent text-sm"
+                      autoFocus
+                  />
+              </div>
+              
+              <div className="h-[400px] overflow-y-auto border border-gray-100 rounded-lg">
+                  {isAgentsLoading ? (
+                      <div className="p-4 text-center text-gray-500 text-sm">Loading agents...</div>
+                  ) : agentsList.filter(a => 
+                      (a.agent_name || '').toLowerCase().includes(agentSearchQuery.toLowerCase())
+                  ).length === 0 ? (
+                      <div className="p-4 text-center text-gray-500 text-sm">No agents found</div>
+                  ) : (
+                      agentsList.filter(a => 
+                          (a.agent_name || '').toLowerCase().includes(agentSearchQuery.toLowerCase())
+                      ).map((agent) => (
+                          <button
+                              key={agent.agent_id}
+                              onClick={() => {
+                                  console.log("Agent selected:", agent.agent_id);
+                                  setSelectedAgent(agent);
+                                  setIsAgentModalOpen(false);
+                                  setAgentSearchQuery('');
+                              }}
+                              className={`w-full text-left px-4 py-3 text-sm hover:bg-gray-50 flex items-center justify-between border-b border-gray-50 last:border-0 transition-colors ${selectedAgent?.agent_id === agent.agent_id ? 'bg-blue-50 text-blue-700' : 'text-gray-700'}`}
+                          >
+                              <span className="font-medium truncate">{agent.agent_name || 'Unnamed Agent'}</span>
+                              <span className="text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded">{agent.voice_id}</span>
+                          </button>
+                      ))
+                  )}
+              </div>
+          </div>
+      </Modal>
+
+      {/* View Batch Details Modal */}
+      <Modal
+        isOpen={isViewBatchModalOpen}
+        onClose={() => setIsViewBatchModalOpen(false)}
+        title="Batch Details"
+        size="3xl"
+        footer={<Button onClick={() => setIsViewBatchModalOpen(false)}>Close</Button>}
+      >
+        <div className="overflow-x-auto">
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>To Number</TableHead>
+                        <TableHead>Recipient Name</TableHead>
+                        <TableHead>Company</TableHead>
+                        <TableHead>Validation</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {isViewLoading ? (
+                        <TableRow>
+                            <TableCell colSpan={4} className="text-center py-8">Loading task data...</TableCell>
+                        </TableRow>
+                    ) : viewBatchData.length === 0 ? (
+                        <TableRow>
+                            <TableCell colSpan={4} className="text-center py-8 text-gray-500">No task data available.</TableCell>
+                        </TableRow>
+                    ) : (
+                        viewBatchData.map((task, idx) => (
+                            <TableRow key={idx}>
+                                <TableCell>{task.to_number}</TableCell>
+                                <TableCell>{task.retell_llm_dynamic_variables?.recipient_name || '-'}</TableCell>
+                                <TableCell>{task.retell_llm_dynamic_variables?.recipient_company || '-'}</TableCell>
+                                <TableCell>
+                                    <span className={`px-2 py-0.5 rounded text-xs ${!task.ignore_e164_validation ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>
+                                        {task.ignore_e164_validation ? 'Ignored' : 'Verified'}
+                                    </span>
+                                </TableCell>
+                            </TableRow>
+                        ))
+                    )}
+                </TableBody>
+            </Table>
         </div>
       </Modal>
 

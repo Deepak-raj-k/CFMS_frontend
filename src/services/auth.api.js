@@ -31,8 +31,14 @@ export const authApi = {
         return response;
     },
 
-    updatePassword: async (password) => {
-        const response = await api.patch('/auth/user-data/password', { password });
+    sendOtp: async (email) => {
+        const response = await api.post('/otp/send', { email });
+        return response;
+    },
+
+    updatePassword: async (data) => {
+        // data = { email, otp, password }
+        const response = await api.patch('/auth/user-data/password', data);
         return response;
     },
 
