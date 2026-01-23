@@ -2,9 +2,9 @@ import axios from 'axios';
 
 // Dedicated axios instance for WhatsApp service
 const whatsappService = axios.create({
-    baseURL: 'http://localhost:7001/whatsapp',
+    baseURL: 'http://4.240.114.39:3057/whatsapp',
     headers: {
-        'Content-Type': 'application/json',
+        'Content-Type': 'application/json', 
     }
 });
 

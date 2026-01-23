@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Send, Users, Filter, Search, CheckSquare, Square, MessageSquare } from 'lucide-react';
+import { Send, Users, Search, CheckSquare, Square } from 'lucide-react';
 import PageContainer from '../../components/layout/PageContainer';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -24,9 +24,6 @@ const Campaigns = () => {
     const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
     const [loadingTemplates, setLoadingTemplates] = useState(false);
     const [templateSearchQuery, setTemplateSearchQuery] = useState('');
-    const [activeTab, setActiveTab] = useState('message'); // 'message' or 'templates'
-    const [message, setMessage] = useState('');
-    const [campaignName, setCampaignName] = useState('');
     const [searchQuery, setSearchQuery] = useState('');
     const [isSending, setIsSending] = useState(false);
     const [loading, setLoading] = useState(true);
@@ -119,18 +116,20 @@ const Campaigns = () => {
             return;
         }
 
-        if (activeTab === 'message' && !message.trim()) {
-            showToast('error', 'Please enter a message.');
-            return;
-        }
-
-        if (activeTab === 'templates' && !selectedTemplate) {
+        if (!selectedTemplate) {
             showToast('error', 'Please select a template.');
             return;
         }
 
+        // Validate Header Image if template has one
+        const hasHeaderImage = selectedTemplate.components.find(c => c.type === 'HEADER' && c.format === 'IMAGE');
+        if (hasHeaderImage && !headerImageId) {
+            showToast('error', 'This template requires a header image. Please upload one.');
+            return;
+        }
+
         // If using templates, require confirmation first
-        if (activeTab === 'templates' && !isConfirmModalOpen) {
+        if (!isConfirmModalOpen) {
             setIsConfirmModalOpen(true);
             return;
         }
@@ -144,50 +143,23 @@ const Campaigns = () => {
                 .filter(c => selectedContactIds.has(c.id))
                 .map(c => c.whatsapp.replace(/\D/g, ''));
 
-            let payload;
+            const jsonToSend = buildJsonToSendFromTemplate(selectedTemplate);
 
-            if (activeTab === 'templates') {
-                  const jsonToSend = buildJsonToSendFromTemplate(selectedTemplate);
-
-                // payload = {
-                //     numbers: selectedNumbers,
-                //     type: 'template',
-                //     template: {
-                //         name: selectedTemplate.name,
-                //         language: { code: selectedTemplate.language }
-                //     }
-                // };
-                  payload = {
-    numbers: selectedNumbers,  // backend will loop
-    jsonToSend                 // WhatsApp-ready JSON
-  };
-            } else {
-                payload = {
-                    numbers: selectedNumbers,
-                    message: message,
-                    category: "service" // Hardcoded as per requirement
-                };
-            }
+            const payload = {
+                numbers: selectedNumbers,  // backend will loop
+                jsonToSend                 // WhatsApp-ready JSON
+            };
 
             console.log("Sending Campaign Payload:", payload);
-const url =
-  activeTab === 'templates'
-    ? `${import.meta.env.VITE_API_BASE_URL}/whatsapp/send-bulk-template`
-    : `${import.meta.env.VITE_API_BASE_URL}/whatsapp/send-bulk`;
-            // const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/whatsapp/send-bulk`, {
-            //     method: 'POST',
-            //     headers: {
-            //         'Content-Type': 'application/json'
-            //     },
-            //     body: JSON.stringify(payload)
-            // });
+            const url = `${import.meta.env.VITE_API_BASE_URL}/whatsapp/send-bulk-template`;
+
             const response = await fetch(url, {
-  method: 'POST',
-  headers: {
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify(payload)
-});
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(payload)
+            });
 
             if (!response.ok) {
                 throw new Error('Failed to send campaign');
@@ -199,8 +171,6 @@ const url =
             showToast('success', `Campaign sent successfully to ${selectedNumbers.length} recipients!`);
             
             // Reset form
-            setMessage('');
-            setCampaignName('');
             setSelectedContactIds(new Set());
             setSelectedTemplate(null);
             setHeaderImage(null);
@@ -428,149 +398,89 @@ if (comp.type === 'BUTTONS') {
 
                 {/* Campaign Composition Area */}
                 <Card className="w-full lg:w-[450px] flex flex-col p-0 border-border shadow-sm bg-white">
-                    <div className="p-4 border-b border-gray-100 bg-gray-50">
-                        <div className="flex items-center gap-4">
-                            <button 
-                                className={`pb-2 text-sm font-semibold transition-colors ${activeTab === 'message' ? 'text-primary border-b-2 border-primary' : 'text-gray-500 hover:text-gray-700'}`}
-                                onClick={() => setActiveTab('message')}
-                            >
-                                Compose Message
-                            </button>
-                            <button 
-                                className={`pb-2 text-sm font-semibold transition-colors ${activeTab === 'templates' ? 'text-primary border-b-2 border-primary' : 'text-gray-500 hover:text-gray-700'}`}
-                                onClick={() => setActiveTab('templates')}
-                            >
-                                Templates
-                            </button>
-                        </div>
-                    </div>
-                    
-                    {activeTab === 'message' ? (
-                        <form onSubmit={handleSendCampaign} className="p-4 flex-1 flex flex-col gap-4">
-                            <div className="space-y-1.5">
-                                <label className="text-sm font-medium text-gray-700">Campaign Name</label>
-                                <Input 
-                                    placeholder="e.g. Weekly Newsletter"
-                                    value={campaignName}
-                                    onChange={(e) => setCampaignName(e.target.value)}
-                                />
-                            </div>
-
-                            <div className="space-y-1.5 flex-1 flex flex-col">
-                                <label className="text-sm font-medium text-gray-700">Message Content</label>
-                                <textarea 
-                                    className="flex-1 w-full rounded-lg border border-gray-200 p-3 text-sm focus:ring-2 focus:ring-blue-100 focus:border-blue-400 outline-none resize-none min-h-[200px]"
-                                    placeholder="Type your broadcast message here..."
-                                    value={message}
-                                    onChange={(e) => setMessage(e.target.value)}
-                                    required
-                                />
-                                <div className="text-xs text-gray-400 text-right">
-                                    {message.length} characters
-                                </div>
-                            </div>
-
-                            <div className="pt-4 border-t border-gray-100">
-                                <Button 
-                                    type="submit" 
-                                    className="w-full gap-2 bg-[#00a884] hover:bg-[#008f6f]"
-                                    disabled={selectedContactIds.size === 0 || !message.trim() || isSending}
-                                >
-                                    <Send className="w-4 h-4" />
-                                    {isSending ? 'Sending...' : `Send to ${selectedContactIds.size} Contacts`}
-                                </Button>
-                                {selectedContactIds.size === 0 && (
-                                    <p className="text-xs text-red-500 text-center mt-2">
-                                        Please select at least one contact.
-                                    </p>
-                                )}
-                            </div>
-                        </form>
-                    ) : (
-                        <div className="p-4 flex-1 flex flex-col h-full bg-[#e5ddd5]/30">
-                            {/* Selected Template Preview Area */}
-                            <div className="flex-1 overflow-auto mb-4">
-                                {selectedTemplate ? (
-                                    <div className="space-y-4">
-                                        <div className="flex justify-between items-center">
-                                            <h4 className="text-sm font-semibold text-gray-700">Selected Template</h4>
-                                            <Badge variant="outline">{selectedTemplate.name}</Badge>
-                                        </div>
-                                        
-                                        {/* Image Upload for Header templates */}
-                                        {selectedTemplate.components.find(c => c.type === 'HEADER' && c.format === 'IMAGE') && (
-                                            <div className="bg-blue-50 p-3 rounded-lg border border-blue-100">
-                                                <label className="text-xs font-medium text-blue-800 mb-2 block">
-                                                    Custom Header Image (Optional)
-                                                </label>
-                                                <div className="flex items-center gap-3">
-                                                    <Button
-                                                        variant="outline"
-                                                        size="sm"
-                                                        className="relative overflow-hidden bg-white text-blue-600 border-blue-200 hover:bg-blue-50"
-                                                        disabled={uploadingImage}
-                                                    >
-                                                        {uploadingImage ? (
-                                                            <span className="flex items-center gap-2">Uploading...</span>
-                                                        ) : (
-                                                            <span className="flex items-center gap-2">
-                                                                <Upload className="w-3 h-3" />
-                                                                {headerImage ? 'Change Image' : 'Upload Image'}
-                                                            </span>
-                                                        )}
-                                                        <input 
-                                                            type="file" 
-                                                            className="absolute inset-0 opacity-0 cursor-pointer" 
-                                                            accept="image/*"
-                                                            onChange={handleImageUpload}
-                                                            disabled={uploadingImage}
-                                                        />
-                                                    </Button>
-                                                    {headerImage && (
-                                                        <span className="text-xs text-green-600 flex items-center gap-1">
-                                                            <CheckSquare className="w-3 h-3" /> Image set
+                    <div className="p-4 flex-1 flex flex-col h-full bg-[#e5ddd5]/30">
+                        {/* Selected Template Preview Area */}
+                        <div className="flex-1 overflow-auto mb-4">
+                            {selectedTemplate ? (
+                                <div className="space-y-4">
+                                    <div className="flex justify-between items-center">
+                                        <h4 className="text-sm font-semibold text-gray-700">Selected Template</h4>
+                                        <Badge variant="outline">{selectedTemplate.name}</Badge>
+                                    </div>
+                                    
+                                    {/* Image Upload for Header templates */}
+                                    {selectedTemplate.components.find(c => c.type === 'HEADER' && c.format === 'IMAGE') && (
+                                        <div className="bg-blue-50 p-3 rounded-lg border border-blue-100">
+                                            <label className="text-xs font-medium text-blue-800 mb-2 block">
+                                                Custom Header Image (Required)
+                                            </label>
+                                            <div className="flex items-center gap-3">
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="relative overflow-hidden bg-white text-blue-600 border-blue-200 hover:bg-blue-50"
+                                                    disabled={uploadingImage}
+                                                >
+                                                    {uploadingImage ? (
+                                                        <span className="flex items-center gap-2">Uploading...</span>
+                                                    ) : (
+                                                        <span className="flex items-center gap-2">
+                                                            <Upload className="w-3 h-3" />
+                                                            {headerImage ? 'Change Image' : 'Upload Image'}
                                                         </span>
                                                     )}
-                                                </div>
+                                                    <input 
+                                                        type="file" 
+                                                        className="absolute inset-0 opacity-0 cursor-pointer" 
+                                                        accept="image/*"
+                                                        onChange={handleImageUpload}
+                                                        disabled={uploadingImage}
+                                                    />
+                                                </Button>
+                                                {headerImage && (
+                                                    <span className="text-xs text-green-600 flex items-center gap-1">
+                                                        <CheckSquare className="w-3 h-3" /> Image set
+                                                    </span>
+                                                )}
                                             </div>
-                                        )}
+                                        </div>
+                                    )}
 
-                                        <TemplateCard template={selectedTemplate} customHeaderImage={headerImage} />
-                                    </div>
-                                ) : (
-                                    <div className="h-full flex flex-col items-center justify-center text-center p-6 border-2 border-dashed border-gray-200 rounded-lg">
-                                        <FileText className="w-12 h-12 text-gray-300 mb-2" />
-                                        <p className="text-gray-500 font-medium">No template selected</p>
-                                        <p className="text-xs text-gray-400 mt-1">Choose a template to start your campaign</p>
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* Actions */}
-                            <div className="space-y-3 pt-4 border-t border-gray-100">
-                                <Button 
-                                    className="w-full bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
-                                    onClick={() => setIsTemplateModalOpen(true)}
-                                >
-                                    {selectedTemplate ? 'Change Template' : 'Choose Template'}
-                                </Button>
-
-                                <Button 
-                                    className="w-full gap-2 bg-[#00a884] hover:bg-[#008f6f]"
-                                    disabled={selectedContactIds.size === 0 || !selectedTemplate || isSending}
-                                    onClick={handleSendCampaign}
-                                >
-                                    <Send className="w-4 h-4" />
-                                    {isSending ? 'Sending...' : 'Review & Send'}
-                                </Button>
-                                {selectedContactIds.size === 0 && (
-                                    <p className="text-xs text-red-500 text-center">
-                                        Please select at least one contact.
-                                    </p>
-                                )}
-                            </div>
+                                    <TemplateCard template={selectedTemplate} customHeaderImage={headerImage} />
+                                </div>
+                            ) : (
+                                <div className="h-full flex flex-col items-center justify-center text-center p-6 border-2 border-dashed border-gray-200 rounded-lg">
+                                    <FileText className="w-12 h-12 text-gray-300 mb-2" />
+                                    <p className="text-gray-500 font-medium">No template selected</p>
+                                    <p className="text-xs text-gray-400 mt-1">Choose a template to start your campaign</p>
+                                </div>
+                            )}
                         </div>
-                    )}
+
+                        {/* Actions */}
+                        <div className="space-y-3 pt-4 border-t border-gray-100">
+                            <Button 
+                                className="w-full bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
+                                onClick={() => setIsTemplateModalOpen(true)}
+                            >
+                                {selectedTemplate ? 'Change Template' : 'Choose Template'}
+                            </Button>
+
+                            <Button 
+                                className="w-full gap-2 bg-[#00a884] hover:bg-[#008f6f]"
+                                disabled={selectedContactIds.size === 0 || !selectedTemplate || isSending}
+                                onClick={handleSendCampaign}
+                            >
+                                <Send className="w-4 h-4" />
+                                {isSending ? 'Sending...' : 'Review & Send'}
+                            </Button>
+                            {selectedContactIds.size === 0 && (
+                                <p className="text-xs text-red-500 text-center">
+                                    Please select at least one contact.
+                                </p>
+                            )}
+                        </div>
+                    </div>
                 </Card>
 
                 {/* Template Selection Modal */}
