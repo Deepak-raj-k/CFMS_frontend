@@ -4,6 +4,7 @@ import { PageHeader } from '../../components/ui/PageHeader'; // Direct import
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
+import { leadsApi } from '../../services/leads.api';
 
 
 const Conversations = () => {
@@ -13,6 +14,7 @@ const Conversations = () => {
     const [searchQuery, setSearchQuery] = useState('');
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const [contactsMap, setContactsMap] = useState({});
     const messagesEndRef = useRef(null);
 
     const selectedSession = sessions.find(s => s.id === selectedSessionId);
@@ -26,7 +28,34 @@ const Conversations = () => {
         scrollToBottom();
     }, [selectedSession?.conversation]);
 
-    // Fetch Conversations List on Mount
+    // 1. Fetch Contacts to build Phone -> Name Map
+    useEffect(() => {
+        const fetchContacts = async () => {
+            try {
+                const response = await leadsApi.getLeads();
+                if (response && response.data) {
+                    const map = {};
+                    response.data.forEach(item => {
+                        const phone = item.fields['Phone / WhatsApp Number'];
+                        const name = item.fields['Contact Person Name'];
+                        if (phone) {
+                            // Normalize phone: remove non-digits
+                            const cleanPhone = phone.replace(/\D/g, '');
+                            // Store mapping for both clean (if possible) and raw
+                            map[cleanPhone] = name; 
+                            map[phone] = name;
+                        }
+                    });
+                    setContactsMap(map);
+                }
+            } catch (err) {
+                console.error("Error fetching contacts for mapping:", err);
+            }
+        };
+        fetchContacts();
+    }, []);
+
+    // 2. Fetch Conversations List and Merge with Contact Names
     useEffect(() => {
         const fetchConversations = async () => {
             try {
@@ -36,17 +65,44 @@ const Conversations = () => {
                 const data = await response.json();
                 const conversationMap = data.conversations || {};
                 
-                // Transform object to array format expected by UI
-                // We'll init with empty conversation array, to be filled by detail fetch
-                const sessionList = Object.keys(conversationMap).map(phone => ({
-                    id: phone,
-                    name: phone, // Name is not in the list response usually, defaulting to phone
-                    whatsapp: phone,
-                    updated_at: new Date().toISOString(), // Default or parsed from data if available
-                    conversation: [] // Will fetch on select
-                }));
+                const sessionList = Object.keys(conversationMap).map(phone => {
+                     // Try to find name in contactsMap
+                     // Phone from API might be "919876543210" or "9876543210"
+                     // We try to match with checks
+                     const cleanPhone = phone.replace(/\D/g, '');
+                     // simple lookup
+                     const contactName = contactsMap[cleanPhone] || contactsMap[phone] || phone;
 
-                setSessions(sessionList);
+                    return {
+                        id: phone,
+                        name: contactName, 
+                        whatsapp: phone,
+                        updated_at: new Date().toISOString(),
+                        conversation: [] 
+                    };
+                });
+
+                // setSessions(sessionList); // OLD: Overwrites everything
+                
+                // NEW: Merge with existing state to preserve loaded conversations
+                setSessions(prevSessions => {
+                    // Create quick lookup for existing conversations
+                    const existingData = new Map();
+                    if (prevSessions?.length) {
+                        prevSessions.forEach(s => {
+                            if (s.conversation?.length > 0) {
+                                existingData.set(s.id, s.conversation);
+                            }
+                        });
+                    }
+
+                    return sessionList.map(newItem => ({
+                        ...newItem,
+                        // Preserve existing conversation messages if we have them, otherwise use the empty array
+                        conversation: existingData.has(newItem.id) ? existingData.get(newItem.id) : newItem.conversation
+                    }));
+                });
+
             } catch (err) {
                 console.error("Error loading conversations:", err);
                 setError(err.message);
@@ -55,8 +111,12 @@ const Conversations = () => {
             }
         };
 
+        // If contactsMap is populated (or empty initially), run fetch. 
+        // We technically want to re-run this if contactsMap updates to refresh names,
+        // OR we can separate the name merging logic. 
+        // For simplicity, we'll let this effect depend on contactsMap so it updates names once contacts load.
         fetchConversations();
-    }, []);
+    }, [contactsMap]); // Re-run when contacts are loaded to update names
 
     // Fetch Conversation Details when Selected
     useEffect(() => {
@@ -224,14 +284,14 @@ const Conversations = () => {
                                         </span>
                                     </div>
                                 </div>
-                                <div className="flex gap-1">
+                                {/* <div className="flex gap-1">
                                     <Button variant="ghost" size="icon" className="text-gray-400 hover:text-gray-600">
                                         <Phone className="w-5 h-5" />
                                     </Button>
                                     <Button variant="ghost" size="icon" className="text-gray-400 hover:text-gray-600">
                                         <MoreVertical className="w-5 h-5" />
                                     </Button>
-                                </div>
+                                </div> */}
                             </div>
 
                             {/* Messages List - Main scrolling area */}
@@ -244,7 +304,8 @@ const Conversations = () => {
                                            ? 'bg-[#d9fdd3] text-gray-900 rounded-tr-none' 
                                            : 'bg-white text-gray-900 rounded-tl-none'
                                        }`}>
-                                           <p className="text-sm whitespace-pre-wrap break-words">{msg.text}</p>
+                                           {/* <p className="text-sm whitespace-pre-wrap break-words">{msg.text}</p> */}
+                                            <FormattedMessage text={msg.text} />
                                            <div className={`text-[10px] mt-1 flex justify-end ${msg.direction === 'out' ? 'text-green-800/60' : 'text-gray-400'}`}>
                                                {new Date(msg.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
                                            </div>
@@ -289,6 +350,76 @@ const Conversations = () => {
                     </Card>
                 </div>
             </div>
+        </div>
+    );
+};
+
+// Helper Component to parse and format WhatsApp text
+const FormattedMessage = ({ text }) => {
+    if (!text) return null;
+
+    // Split by newlines to handle blocks
+    const lines = text.split('\n');
+
+    return (
+        <div className="space-y-1 text-sm">
+            {lines.map((line, i) => {
+                const trimmed = line.trim();
+                
+                // 1. Handle Images: [IMAGE: url] or [IMAGE: id]
+                const imageMatch = trimmed.match(/^\[IMAGE:\s*(.*?)\]$/);
+                if (imageMatch) {
+                    let imageSource = imageMatch[1];
+                    // If it's just an ID (digits), construct the URL
+                    if (!imageSource.startsWith('http')) {
+                        imageSource = `${import.meta.env.VITE_API_BASE_URL}/media/${imageSource}.png`;
+                    }
+
+                    return (
+                        <div key={i} className="my-2 rounded-lg overflow-hidden border border-gray-100 bg-gray-50">
+                            <img 
+                                src={imageSource} 
+                                alt="Shared Image" 
+                                className="w-full h-auto object-cover max-h-64" 
+                                onError={(e) => {
+                                    e.target.onerror = null; // Prevent infinite loop
+                                    e.target.style.display = 'none';
+                                }}
+                            />
+                        </div>
+                    );
+                }
+
+                // 2. Handle Buttons: [Button: text]
+                const buttonMatch = trimmed.match(/^\[Button:\s*(.*?)\]$/);
+                if (buttonMatch) {
+                   return (
+                       <div key={i} className="my-2 text-center">
+                           <div className="inline-block w-full bg-white text-[#00a884] font-medium py-2 px-4 rounded shadow-sm border border-gray-100 cursor-default hover:bg-gray-50 transition-colors">
+                               {buttonMatch[1]}
+                           </div>
+                       </div>
+                   );
+                }
+
+                // 3. Handle Regular Text with Bold formatting (*text*)
+                if (!trimmed) {
+                    return <div key={i} className="h-2" />; // Spacer for empty lines
+                }
+
+                // Split line by bold markers
+                const parts = line.split(/(\*.*?\*)/g);
+                return (
+                    <div key={i} className="whitespace-pre-wrap break-words leading-relaxed">
+                        {parts.map((part, j) => {
+                            if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+                                return <strong key={j}>{part.slice(1, -1)}</strong>;
+                            }
+                            return <span key={j}>{part}</span>;
+                        })}
+                    </div>
+                );
+            })}
         </div>
     );
 };
