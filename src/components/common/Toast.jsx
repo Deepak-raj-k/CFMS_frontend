@@ -25,7 +25,7 @@ const iconColors = {
   warning: 'text-yellow-500'
 };
 
-const Toast = ({ type = 'info', message, onClose, isVisible }) => {
+const Toast = ({ type = 'info', message, onClose, isVisible, action }) => {
   const Icon = icons[type];
 
   return (
@@ -40,6 +40,14 @@ const Toast = ({ type = 'info', message, onClose, isVisible }) => {
       <div className="flex-1">
         <h4 className="font-semibold text-sm capitalize">{type}</h4>
         <p className="text-sm opacity-90">{message}</p>
+        {action && (
+            <button 
+                onClick={action.onClick}
+                className="mt-2 text-xs font-semibold underline hover:no-underline text-inherit"
+            >
+                {action.label}
+            </button>
+        )}
       </div>
       <button 
         onClick={onClose} 

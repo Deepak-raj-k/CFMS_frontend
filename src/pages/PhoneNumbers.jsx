@@ -261,24 +261,7 @@ const PhoneNumbers = () => {
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-1">
-                                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Nickname</label>
-                                <p className="text-gray-900 font-medium">{selectedPhone.nickname || 'N/A'}</p>
-                            </div>
-                            <div className="space-y-1">
-                                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Type</label>
-                                <p className="text-gray-900 font-medium capitalize">{selectedPhone.phone_number_type}</p>
-                            </div>
-                            <div className="space-y-1">
-                                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Last Modified</label>
-                                <p className="text-gray-900 font-medium">{new Date(selectedPhone.last_modification_timestamp).toLocaleString()}</p>
-                            </div>
-                            <div className="space-y-1">
-                                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Area Code</label>
-                                <p className="text-gray-900 font-medium">{selectedPhone.area_code || 'N/A'}</p>
-                            </div>
-                        </div>
+
 
                         <div className="space-y-3 pt-4 border-t border-gray-100">
                             <h5 className="font-semibold text-gray-900">Agent Configuration</h5>

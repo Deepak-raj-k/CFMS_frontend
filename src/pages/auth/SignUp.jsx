@@ -1,16 +1,15 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Mail, User } from 'lucide-react';
+import { Mail, User, Lock } from 'lucide-react';
 import AuthLayout from '../../components/auth/AuthLayout';
 import Input from '../../components/common/Input';
 import Button from '../../components/common/Button';
-import PasswordInput from '../../components/auth/PasswordInput';
 import { authApi } from '../../services/auth.api';
 
 const SignUp = () => {
   const navigate = useNavigate();
   const [formData, setFormData] = useState({ 
-      fullName: '', 
+      fullName: '', // Maps to username
       email: '', 
       password: '', 
       confirmPassword: '',
@@ -45,15 +44,17 @@ const SignUp = () => {
     setIsLoading(true);
 
     try {
-        await authApi.register({ 
-            name: formData.fullName, 
+        await authApi.createAppUser({ 
+            username: formData.fullName, 
             email: formData.email, 
             password: formData.password 
         });
-        // Auto sign in or redirect to login
-        navigate('/'); 
+        
+        // Redirect to signin
+        navigate('/signin'); 
     } catch (err) {
-        setError(err.message || 'Failed to create account');
+        console.error(err);
+        setError(err.response?.data?.message || err.message || 'Failed to create account');
     } finally {
         setIsLoading(false);
     }
@@ -79,6 +80,7 @@ const SignUp = () => {
             icon={User}
             value={formData.fullName}
             onChange={handleChange}
+            placeholder="John Doe"
         />
 
         <Input
@@ -89,22 +91,29 @@ const SignUp = () => {
             icon={Mail}
             value={formData.email}
             onChange={handleChange}
+            placeholder="user@example.com"
         />
 
-        <PasswordInput
+        <Input
             label="Password"
             name="password"
+            type="password"
             required
+            icon={Lock}
             value={formData.password}
             onChange={handleChange}
+            placeholder="Min. 8 characters"
         />
 
-        <PasswordInput
+        <Input
             label="Confirm Password"
             name="confirmPassword"
+            type="password"
             required
+            icon={Lock}
             value={formData.confirmPassword}
             onChange={handleChange}
+            placeholder="Confirm password"
         />
 
         <div className="flex items-center">

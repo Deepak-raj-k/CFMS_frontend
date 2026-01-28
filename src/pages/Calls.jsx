@@ -1,19 +1,23 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import PageContainer from '../components/layout/PageContainer';
 import { Card } from '../components/ui/Card';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../components/ui/Table';
 import Button from '../components/common/Button';
+
 import Modal from '../components/common/Modal';
+import Toast from '../components/common/Toast';
 import Input from '../components/common/Input';
 import Select from '../components/common/Select';
 import { Plus, Users, Upload, FileText, Clock, Minus, FileDown, Calendar, Search, ChevronLeft, ChevronRight } from 'lucide-react';
-import { retellApi } from '../services/retell.api';
+import { leadsApi } from '../services/leads.api';
 import { countryCodes } from '../constants/countryCodes';
 import { useAuth } from '../context/AuthContext';
 import { agentApi } from '../services/agent.api';
 
 const Calls = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [batchCalls, setBatchCalls] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -46,6 +50,68 @@ const Calls = () => {
   const [selectedCountry, setSelectedCountry] = useState(countryCodes.find(c => c.code === 'US') || countryCodes[0]);
   const [countrySearchQuery, setCountrySearchQuery] = useState('');
 
+  const [testCallNumber, setTestCallNumber] = useState('');
+  const [isTestCalling, setIsTestCalling] = useState(false);
+  const [toast, setToast] = useState({ isVisible: false, message: '', type: 'info' });
+
+  const showToast = (type, message) => {
+      setToast({ isVisible: true, message, type });
+      setTimeout(() => setToast(prev => ({ ...prev, isVisible: false })), 3000);
+  };
+
+  const handleTestCall = async () => {
+      if (!testCallNumber) {
+          showToast('error', 'Please enter a phone number');
+          return;
+      }
+
+      const fullNumber = selectedCountry.dial_code + testCallNumber;
+      setIsTestCalling(true);
+
+      try {
+          const response = await fetch('https://api.retellai.com/v2/create-phone-call', {
+              method: 'POST',
+              headers: {
+                  'Authorization': 'Bearer key_1dd94f9ae50f6036c5b20f4ceaa5',
+                  'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                  agent_id: 'agent_59326eb9ee431ee53195e14d64',
+                  from_number: '+14472273191',
+                  to_number: fullNumber
+              })
+          });
+
+          if (!response.ok) {
+              const errorData = await response.json();
+              throw new Error(errorData.message || 'Failed to initiate call');
+          }
+
+          const data = await response.json();
+          console.log("Call initiated:", data);
+          
+          setIsCallModalOpen(false);
+          setTestCallNumber('');
+          
+          // Show success message with action
+          setToast({ 
+              isVisible: true, 
+              message: 'The call is been initiated and check the call logs page', 
+              type: 'success',
+              action: {
+                  label: 'View Logs',
+                  onClick: () => navigate('/voice/call-logs') 
+              }
+          });
+          
+      } catch (error) {
+          console.error("Test call failed:", error);
+          showToast('error', error.message || 'Failed to initiate call');
+      } finally {
+          setIsTestCalling(false);
+      }
+  };
+
   // Fetch data on mount
   useEffect(() => {
     fetchBatchCalls();
@@ -55,10 +121,12 @@ const Calls = () => {
   const fetchBatchCalls = async () => {
     setIsLoading(true);
     try {
-      const data = await retellApi.getBatchCalls();
+      const response = await leadsApi.getLeads();
+      // leadsApi.getLeads() returns { data: [...] } structure based on previous interactions
+      const data = response.data || [];
       setBatchCalls(Array.isArray(data) ? data : []);
     } catch (error) {
-      console.error("Failed to fetch batch calls", error);
+      console.error("Failed to fetch leads", error);
       setBatchCalls([]);
     } finally {
       setIsLoading(false);
@@ -164,9 +232,9 @@ const Calls = () => {
 
   // Filter calls based on search query
   const filteredCalls = batchCalls.filter(call => 
-    call.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    call.status?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    call.from_number?.includes(searchQuery)
+    (call.contactPersonName?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
+    (call.phone?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
+    (call.email?.toLowerCase() || '').includes(searchQuery.toLowerCase())
   );
 
   // Pagination logic
@@ -202,19 +270,23 @@ const Calls = () => {
 
   return (
     <PageContainer 
-      title="Batch Calls" 
+      title="Leads Calls" 
       subtitle="Manage your active call campaigns and individual calls"
       actions={
         <div className="flex gap-3">
-          <Button variant="outline" icon={Users} onClick={() => setIsBatchModalOpen(true)}>
-            Create Batch Call
-          </Button>
           <Button icon={Plus} onClick={() => setIsCallModalOpen(true)}>
-            Create Call
+            Test Call
           </Button>
         </div>
       }
     >
+      <Toast 
+        isVisible={toast.isVisible}
+        message={toast.message}
+        type={toast.type}
+        onClose={() => setToast(prev => ({ ...prev, isVisible: false }))}
+        action={toast.action}
+      />
       {/* Search Bar */}
       <div className="mb-4">
         <div className="relative max-w-md">
@@ -233,14 +305,10 @@ const Calls = () => {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Campaign Name</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>From Number</TableHead>
-              <TableHead>Total</TableHead>
-              <TableHead>Sent</TableHead>
-              <TableHead>Picked Up</TableHead>
-              <TableHead>Completed</TableHead>
-              <TableHead>Scheduled</TableHead>
+              <TableHead>Name</TableHead>
+              <TableHead>Phone Number</TableHead>
+              <TableHead>Email</TableHead>
+              <TableHead>Call Status</TableHead>
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -249,38 +317,28 @@ const Calls = () => {
               Array(5).fill(0).map((_, index) => (
                 <TableRow key={index}>
                   <TableCell><div className="h-4 bg-gray-200 rounded w-32 animate-pulse" /></TableCell>
-                  <TableCell><div className="h-5 bg-gray-200 rounded w-16 animate-pulse" /></TableCell>
                   <TableCell><div className="h-4 bg-gray-200 rounded w-24 animate-pulse" /></TableCell>
-                  <TableCell><div className="h-4 bg-gray-200 rounded w-12 animate-pulse" /></TableCell>
-                  <TableCell><div className="h-4 bg-gray-200 rounded w-12 animate-pulse" /></TableCell>
-                  <TableCell><div className="h-4 bg-gray-200 rounded w-12 animate-pulse" /></TableCell>
-                  <TableCell><div className="h-4 bg-gray-200 rounded w-12 animate-pulse" /></TableCell>
                   <TableCell><div className="h-4 bg-gray-200 rounded w-32 animate-pulse" /></TableCell>
+                  <TableCell><div className="h-5 bg-gray-200 rounded w-16 animate-pulse" /></TableCell>
                   <TableCell><div className="h-8 bg-gray-200 rounded w-16 ml-auto animate-pulse" /></TableCell>
                 </TableRow>
               ))
             ) : paginatedCalls.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={9} className="h-32 text-center text-gray-500">
-                  {searchQuery ? 'No calls found matching your search.' : 'No calls or campaigns found. Create one to get started.'}
+                <TableCell colSpan={5} className="h-32 text-center text-gray-500">
+                  {searchQuery ? 'No leads found matching your search.' : 'No leads found.'}
                 </TableCell>
               </TableRow>
             ) : (
               paginatedCalls.map((call) => (
-                <TableRow key={call.batch_call_id}>
-                  <TableCell className="font-medium">{call.name || 'Untitled'}</TableCell>
+                <TableRow key={call.id}>
+                  <TableCell className="font-medium">{call.contactPersonName || 'Unknown'}</TableCell>
+                  <TableCell className="font-mono text-sm">{call.phone || '-'}</TableCell>
+                  <TableCell className="text-gray-600">{call.email || '-'}</TableCell>
                   <TableCell>
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(call.status)}`}>
-                      {call.status}
+                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(call.callStatus || 'Pending')}`}>
+                      {call.callStatus || 'Pending'}
                     </span>
-                  </TableCell>
-                  <TableCell className="font-mono text-sm">{call.from_number}</TableCell>
-                  <TableCell>{call.total || 0}</TableCell>
-                  <TableCell>{call.sent || 0}</TableCell>
-                  <TableCell>{call.picked_up || 0}</TableCell>
-                  <TableCell>{call.completed || 0}</TableCell>
-                  <TableCell className="text-sm text-gray-600">
-                    {call.send_now ? 'Immediate' : new Date(call.scheduled_timestamp).toLocaleString()}
                   </TableCell>
                   <TableCell className="text-right">
                     <Button variant="ghost" size="sm" onClick={() => handleViewBatch(call)}>View</Button>
@@ -365,46 +423,21 @@ const Calls = () => {
         )}
       </Card>
 
-      {/* Create Single Call Modal */}
+      {/* Test Call Modal */}
       <Modal
         isOpen={isCallModalOpen}
         onClose={() => setIsCallModalOpen(false)}
-        title="Create New Call"
+        title="Test Call"
         footer={
             <div className="flex justify-end gap-3 w-full">
                 <Button variant="ghost" onClick={() => setIsCallModalOpen(false)}>Cancel</Button>
-                <Button onClick={() => setIsCallModalOpen(false)}>Create call</Button>
+                <Button onClick={handleTestCall} disabled={isTestCalling}>
+                    {isTestCalling ? 'Initiating...' : 'Test Call'}
+                </Button>
             </div>
         }
       >
         <div className="space-y-4">
-            <div>
-                <label className="text-sm font-semibold text-slate-700 ml-1 block mb-1.5">
-                    Agent <span className="text-red-500">*</span>
-                </label>
-                <div 
-                    onClick={() => {
-                        setIsAgentModalOpen(true);
-                        fetchAgents();
-                    }}
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm flex items-center justify-between cursor-pointer hover:border-gray-300 bg-white min-h-[40px]"
-                >
-                    <span className={selectedAgent ? "text-gray-900" : "text-gray-500"}>
-                        {selectedAgent ? selectedAgent.agent_name || 'Unnamed Agent' : "Select an agent"}
-                    </span>
-                    <ChevronRight className="w-4 h-4 text-gray-400 rotate-90" />
-                </div>
-            </div>
-            
-            <Select 
-                label="From Number"
-                placeholder="Select a phone number"
-                options={fromNumbers}
-                value={selectedFromNumber}
-                onChange={(e) => setSelectedFromNumber(e.target.value)}
-                required
-            />
-
             <div>
                 <label className="text-sm font-semibold text-slate-700 ml-1 block mb-1.5">
                     To Number <span className="text-red-500">*</span>
@@ -423,21 +456,13 @@ const Calls = () => {
                         <Input 
                             placeholder="5551234567" 
                             className="w-full"
+                            value={testCallNumber}
+                            onChange={(e) => setTestCallNumber(e.target.value)}
                         />
                     </div>
                 </div>
                 <p className="text-xs text-gray-500 mt-1.5 ml-1">Format: 5551234567 (10 digits)</p>
             </div>
-
-            <Input 
-                label="Recipient Name" 
-                placeholder="Enter recipient name"
-            />
-
-            <Input 
-                label="Recipient Company" 
-                placeholder="Enter company name"
-            />
         </div>
       </Modal>
 

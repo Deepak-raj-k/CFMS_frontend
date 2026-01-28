@@ -1,5 +1,5 @@
 import React from 'react';
-import voLogo from '../../assets/VO_img.png';
+import voLogo from '../../assets/VO_img.jpg';
 
 const AuthLayout = ({ children, title, subtitle, platformSettings }) => {
   const defaultName = "VoiceOps";

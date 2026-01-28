@@ -51,28 +51,33 @@ const CallLogs = () => {
             if (userRole === 'user' && userId) {
                  console.log('Fetching agents for user:', userId);
                  try {
-                     const agentResponse = await agentApi.getUserAgents(userId);
-                     // Expected response: { success: true, ..., data: ["agent_id_1", "agent_id_2"] }
-                     // Note: axios interceptor returns response.data directly if configured, or we might get the full Axios response object.
-                     // Based on services/api.js, it returns response.data
+                     const agentResponse = await agentApi.getVoiceAgents(userId);
+                     console.log("User Agents Response:", agentResponse);
                      
-                     // Check if response has data property which is an array, or if response itself is the array
-                     // The user said: { data: [...] }
+                     // Handle { success: true, data: [...] } structure
+                     const agents = agentResponse.data || agentResponse;
                      
-                     const agentIds = Array.isArray(agentResponse.data) ? agentResponse.data : agentResponse;
-                     
-                     if (Array.isArray(agentIds) && agentIds.length > 0) {
-                         filter = { agent_id: agentIds };
+                     if (Array.isArray(agents)) {
+                         // Extract agent_id from objects
+                         const agentIds = agents.map(a => a.agent_id).filter(Boolean);
+                         console.log("Extracted Agent IDs:", agentIds);
+                         
+                         if (agentIds.length > 0) {
+                             filter = { agent_id: agentIds };
+                         } else {
+                             // No agents found for user, so probably no calls to show
+                             setCalls([]);
+                             setIsLoading(false);
+                             return; 
+                         }
                      } else {
-                         // No agents found for user, so probably no calls to show
+                         console.warn("Agents data is not an array", agents);
                          setCalls([]);
                          setIsLoading(false);
-                         return; 
+                         return;
                      }
                  } catch (err) {
                      console.error("Failed to fetch user agents by ID", err);
-                     // If we fail to get agents, maybe we should show empty or throw?
-                     // Let's assume empty
                      setCalls([]);
                      setIsLoading(false);
                      return;

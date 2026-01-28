@@ -36,8 +36,8 @@ const Conversations = () => {
                 if (response && response.data) {
                     const map = {};
                     response.data.forEach(item => {
-                        const phone = item.fields['Phone / WhatsApp Number'];
-                        const name = item.fields['Contact Person Name'];
+                        const phone = item.phone;
+                        const name = item.contactPersonName;
                         if (phone) {
                             // Normalize phone: remove non-digits
                             const cleanPhone = phone.replace(/\D/g, '');

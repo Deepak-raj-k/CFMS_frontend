@@ -45,11 +45,11 @@ const Campaigns = () => {
                 
                 if (response && response.data) {
                     const mappedContacts = response.data
-                        .filter(item => item.fields['Phone / WhatsApp Number']) // Only include if phone exists
+                        .filter(item => item.phone) // Only include if phone exists
                         .map(item => ({
-                            id: item.entryId, // Use unique entryId for selection
-                            name: item.fields['Contact Person Name'] || item.fields['Phone / WhatsApp Number'], 
-                            whatsapp: item.fields['Phone / WhatsApp Number']
+                            id: item.id, // Use unique ID
+                            name: item.contactPersonName || item.phone, 
+                            whatsapp: item.phone
                         }));
                     setContacts(mappedContacts);
                 }

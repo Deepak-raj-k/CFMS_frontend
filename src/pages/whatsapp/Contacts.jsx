@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Search, Filter, Phone, Mail, MapPin, Building, MoreHorizontal, Eye, User, FileText } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Search, Filter, Phone, Mail, MapPin, Building, MoreHorizontal, Eye, User, FileText, ChevronLeft, ChevronRight } from 'lucide-react';
 import PageContainer from '../../components/layout/PageContainer';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
@@ -13,7 +13,8 @@ const Contacts = () => {
     const [contacts, setContacts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
-
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage, setItemsPerPage] = useState(10);
 
     const [selectedContact, setSelectedContact] = useState(null);
     const [isViewModalOpen, setIsViewModalOpen] = useState(false);
@@ -28,18 +29,18 @@ const Contacts = () => {
             const response = await leadsApi.getLeads(); 
             if (response && response.data) {
                 // Map API response to our internal structure
-                // API structure: { entryId, createdAt, fields: { ... } }
+                // API structure: { id, contactPersonName, phone, email, ... }
                 const mappedContacts = response.data.map(item => ({
-                    id: item.entryId,
-                    name: item.fields['Contact Person Name'],
-                    phone: item.fields['Phone / WhatsApp Number'],
-                    email: item.fields['Email Address'],
-                    company: item.fields['Company Name'],
-                    location: item.fields['Country & city'],
-                    businessType: item.fields['Type of Business'],
+                    id: item.id,
+                    name: item.contactPersonName,
+                    phone: item.phone,
+                    email: item.email,
+                    company: item.companyName,
+                    location: item.countryCity,
+                    businessType: item.businessType,
                     created_at: item.createdAt,
                     
-                    // Keep original fields just in case
+                    // Keep original item for details view
                     original: item
                 }));
                 setContacts(mappedContacts);
@@ -52,15 +53,44 @@ const Contacts = () => {
     };
 
     // Filter contacts based on search query
-    const filteredContacts = contacts.filter(contact => {
-        const query = searchQuery.toLowerCase();
-        return (
-            (contact.name?.toLowerCase() || '').includes(query) ||
-            (contact.phone?.toLowerCase() || '').includes(query) ||
-            (contact.email?.toLowerCase() || '').includes(query) ||
-            (contact.company?.toLowerCase() || '').includes(query)
-        );
-    });
+    const filteredContacts = useMemo(() => {
+        return contacts.filter(contact => {
+            const query = searchQuery.toLowerCase();
+            return (
+                (contact.name?.toLowerCase() || '').includes(query) ||
+                (contact.phone?.toLowerCase() || '').includes(query) ||
+                (contact.email?.toLowerCase() || '').includes(query) ||
+                (contact.company?.toLowerCase() || '').includes(query)
+            );
+        });
+    }, [contacts, searchQuery]);
+
+    // Reset pagination when search query changes
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchQuery]);
+
+    // Pagination Logic
+    const indexOfLastItem = currentPage * itemsPerPage;
+    const indexOfFirstItem = indexOfLastItem - itemsPerPage;
+    const currentContacts = filteredContacts.slice(indexOfFirstItem, indexOfLastItem);
+    const totalPages = Math.ceil(filteredContacts.length / itemsPerPage);
+
+    const getPageNumbers = () => {
+        const pages = [];
+        const maxVisiblePages = 5;
+        let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
+        let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
+
+        if (endPage - startPage + 1 < maxVisiblePages) {
+            startPage = Math.max(1, endPage - maxVisiblePages + 1);
+        }
+
+        for (let i = startPage; i <= endPage; i++) {
+            pages.push(i);
+        }
+        return pages;
+    };
 
 
 
@@ -96,7 +126,7 @@ const Contacts = () => {
                                     <TableHead>Company</TableHead>
                                     <TableHead>Phone / Email</TableHead>
                                     <TableHead>Location</TableHead>
-                                    <TableHead>Joined Date</TableHead>
+                                    <TableHead>Entry Date</TableHead>
                                     <TableHead className="text-right">Actions</TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -114,7 +144,7 @@ const Contacts = () => {
                                         </TableCell>
                                     </TableRow>
                                 ) : (
-                                    filteredContacts.map((contact) => (
+                                    currentContacts.map((contact) => (
                                         <TableRow key={contact.id} className="hover:bg-gray-50 group">
                                             <TableCell>
                                                 <div className="flex items-center gap-3">
@@ -174,6 +204,52 @@ const Contacts = () => {
                             </TableBody>
                         </Table>
                     </div>
+                    {/* Pagination Footer */}
+                    {totalPages > 1 && (
+                        <div className="flex flex-col sm:flex-row items-center justify-between px-6 py-4 border-t border-gray-200 bg-gray-50/30 gap-4">
+                            <div className="text-sm text-gray-500">
+                                Showing <span className="font-medium text-gray-900">{indexOfFirstItem + 1}</span> to <span className="font-medium text-gray-900">{Math.min(indexOfLastItem, filteredContacts.length)}</span> of <span className="font-medium text-gray-900">{filteredContacts.length}</span> results
+                            </div>
+                            
+                            <div className="flex items-center gap-1.5">
+                                <Button 
+                                    variant="outline" 
+                                    size="sm" 
+                                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                                    disabled={currentPage === 1}
+                                    className="h-8 w-8 p-0"
+                                >
+                                    <ChevronLeft className="w-4 h-4" />
+                                </Button>
+
+                                {getPageNumbers().map(pageNum => (
+                                    <Button
+                                        key={pageNum}
+                                        variant={pageNum === currentPage ? "primary" : "outline"}
+                                        size="sm"
+                                        onClick={() => setCurrentPage(pageNum)}
+                                        className={`h-8 w-8 p-0 border-0 transition-all ${
+                                            pageNum === currentPage 
+                                                ? "bg-[var(--color-primary)] text-white shadow-md shadow-[var(--color-primary)]/20" 
+                                                : "bg-transparent text-gray-500 hover:bg-[var(--color-primary)]/10 hover:text-[var(--color-primary)]"
+                                        }`}
+                                    >
+                                        {pageNum}
+                                    </Button>
+                                ))}
+
+                                <Button 
+                                    variant="outline" 
+                                    size="sm" 
+                                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                                    disabled={currentPage === totalPages}
+                                    className="h-8 w-8 p-0"
+                                >
+                                    <ChevronRight className="w-4 h-4" />
+                                </Button>
+                            </div>
+                        </div>
+                    )}
                 </Card>
 
 
@@ -254,17 +330,20 @@ const Contacts = () => {
                                     </h4>
                                     
                                     <div className="flex-1 bg-white rounded-xl border border-gray-200 p-6">
-                                        {selectedContact.original && selectedContact.original.fields ? (
+                                        {selectedContact.original ? (
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                                {Object.entries(selectedContact.original.fields).map(([key, value]) => {
-                                                    // Filter out keys already shown in the left column
-                                                    if (['Contact Person Name', 'Phone / WhatsApp Number', 'Email Address', 'Company Name', 'Country & city', 'Type of Business'].includes(key)) return null;
+                                                {Object.entries(selectedContact.original).map(([key, value]) => {
+                                                    // Filter out keys already shown in the left column or system keys
+                                                    if (['id', 'entryId', 'createdAt', 'externalCreatedAt', 'contactPersonName', 'phone', 'email', 'companyName', 'countryCity', 'businessType'].includes(key)) return null;
                                                     if (!value) return null;
+                                                    
+                                                    // Format key for display
+                                                    const label = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
                                                     
                                                     return (
                                                         <div key={key} className="group">
                                                             <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
-                                                                {key}
+                                                                {label}
                                                             </label>
                                                             <div className="w-full p-3 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-900 leading-relaxed min-h-[46px] flex items-center group-hover:bg-white group-hover:border-blue-200 group-hover:shadow-sm transition-all duration-200">
                                                                 {value}
@@ -274,8 +353,8 @@ const Contacts = () => {
                                                 })}
                                                 
                                                 {/* Empty State Check */}
-                                                {Object.entries(selectedContact.original.fields).filter(([key, value]) => 
-                                                    !['Contact Person Name', 'Phone / WhatsApp Number', 'Email Address', 'Company Name', 'Country & city', 'Type of Business'].includes(key) && value
+                                                {Object.entries(selectedContact.original).filter(([key, value]) => 
+                                                    !['id', 'entryId', 'createdAt', 'externalCreatedAt', 'contactPersonName', 'phone', 'email', 'companyName', 'countryCity', 'businessType'].includes(key) && value
                                                 ).length === 0 && (
                                                     <div className="col-span-full p-12 text-center text-gray-400 italic bg-gray-50/50 rounded-xl border border-dashed border-gray-200">
                                                         No additional information available.

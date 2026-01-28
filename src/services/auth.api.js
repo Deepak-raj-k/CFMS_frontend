@@ -43,5 +43,23 @@ export const authApi = {
     },
 
     // Keep legacy method names if compatible or necessary, but main flows use above
-    // The UI currently calls `login`.
+    forgotPassword: async (email) => {
+        const response = await api.post('/otp/forgot-password', { email });
+        return response;
+    },
+
+    verifyOtp: async (email, otp) => {
+        const response = await api.post('/otp/verify', { email, otp });
+        return response;
+    },
+    updateOnlyPassword: async (data) => {
+        // data = { email, password }
+        const response = await api.patch('/auth/user-data/update-only-password', data);
+        return response;
+    },
+    createAppUser: async (data) => {
+        // data = { username, email, password }
+        const response = await api.post('/auth/create-app-user', data);
+        return response;
+    },
 };
