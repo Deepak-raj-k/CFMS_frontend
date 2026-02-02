@@ -44,7 +44,15 @@ const VoiceAgents = () => {
         voice: '',
         voiceMailMessage: '',
         callerData: '',
-        completeMessage: ''
+        completeMessage: '',
+        model: '',
+        version: '',
+        llmId: '',
+        lastModified: '',
+        toolCount: 0,
+        strictMode: '',
+        llmStatus: '',
+        kbConfig: ''
     };
     const [formData, setFormData] = useState(initialFormState);
 
@@ -134,7 +142,15 @@ const VoiceAgents = () => {
                 voice: agent.voice_id || '',
                 voiceMailMessage: vmMessage, 
                 callerData: '', 
-                completeMessage: '' 
+                completeMessage: '',
+                model: '',
+                version: '',
+                llmId: '',
+                lastModified: '',
+                toolCount: 0,
+                strictMode: '',
+                llmStatus: '',
+                kbConfig: ''
              });
 
              // 2. Fetch Full Details if Edit/View (Slower)
@@ -161,11 +177,18 @@ const VoiceAgents = () => {
                     // Update form
                     setFormData(prev => ({
                         ...prev,
-                        // Priority: LLM Prompt -> Agent Prompt -> Existing
                         completeMessage: llmDetails?.general_prompt || llmDetails?.system_prompt || fullAgent.complete_message || prev.completeMessage,
                         callerData: fullAgent.caller_data || prev.callerData,
-                        // Refresh other fields if changed in backend
-                         voiceMailMessage: fullAgent.voicemail_option?.action?.text || prev.voiceMailMessage
+                        voiceMailMessage: fullAgent.voicemail_option?.action?.text || prev.voiceMailMessage,
+                        model: llmDetails?.model || '',
+                        version: llmDetails?.version || '',
+                        llmId: llmDetails?.llm_id || '',
+                        lastModified: llmDetails?.last_modification_timestamp ? new Date(llmDetails.last_modification_timestamp).toLocaleString() : '',
+                        toolCount: llmDetails?.general_tools?.length || 0,
+                        strictMode: llmDetails?.tool_call_strict_mode ? 'Enabled' : 'Disabled',
+                        llmStatus: llmDetails?.is_published ? 'Published' : 'Draft',
+                        kbConfig: llmDetails?.kb_config ? `Enabled (${llmDetails.kb_config.top_k} results)` : 'Disabled',
+                        whoStarts: llmDetails?.start_speaker || prev.whoStarts
                     }));
 
                 } catch (err) {
@@ -612,6 +635,52 @@ const VoiceAgents = () => {
                                     disabled={isReadOnly}
                                 />
                             </div>
+
+                            {/* Engine Configuration Details */}
+                            {(formData.llmId || formData.model) && (
+                                <div className="p-4 bg-white rounded-lg border border-gray-200 shadow-sm space-y-4">
+                                    <div className="flex items-center justify-between">
+                                        <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Engine Configuration</h4>
+                                        <Badge variant={formData.llmStatus === 'Published' ? 'success' : 'default'} className="text-[10px]">
+                                            {formData.llmStatus}
+                                        </Badge>
+                                    </div>
+                                    <div className="grid grid-cols-2 md:grid-cols-4 gap-y-4 gap-x-6">
+                                        <div>
+                                            <label className="text-[10px] text-gray-400 uppercase font-bold block mb-1">LLM ID</label>
+                                            <p className="text-xs font-mono text-gray-700 truncate" title={formData.llmId}>{formData.llmId || 'N/A'}</p>
+                                        </div>
+                                        <div>
+                                            <label className="text-[10px] text-gray-400 uppercase font-bold block mb-1">Model</label>
+                                            <p className="text-xs font-medium text-gray-700 uppercase">{formData.model || 'N/A'}</p>
+                                        </div>
+                                        <div>
+                                            <label className="text-[10px] text-gray-400 uppercase font-bold block mb-1">Version</label>
+                                            <p className="text-xs font-medium text-gray-700">v{formData.version || '0'}</p>
+                                        </div>
+                                        <div>
+                                            <label className="text-[10px] text-gray-400 uppercase font-bold block mb-1">Strict Mode</label>
+                                            <p className="text-xs font-medium text-gray-700">{formData.strictMode || 'N/A'}</p>
+                                        </div>
+                                        <div>
+                                            <label className="text-[10px] text-gray-400 uppercase font-bold block mb-1">Start Speaker</label>
+                                            <p className="text-xs font-medium text-gray-700 capitalize">{formData.whoStarts || 'N/A'}</p>
+                                        </div>
+                                        <div>
+                                            <label className="text-[10px] text-gray-400 uppercase font-bold block mb-1">Tools</label>
+                                            <p className="text-xs font-medium text-gray-700">{formData.toolCount || 0} active</p>
+                                        </div>
+                                        <div>
+                                            <label className="text-[10px] text-gray-400 uppercase font-bold block mb-1">KB Search</label>
+                                            <p className="text-xs font-medium text-gray-700 truncate">{formData.kbConfig || 'Disabled'}</p>
+                                        </div>
+                                        <div>
+                                            <label className="text-[10px] text-gray-400 uppercase font-bold block mb-1">Last Updated</label>
+                                            <p className="text-[10px] text-gray-500">{formData.lastModified || 'N/A'}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
 
                             {/* Organization & Max Duration */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">

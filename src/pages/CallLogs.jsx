@@ -8,7 +8,7 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '.
 import { retellApi } from '../services/retell.api';
 import { agentApi } from '../services/agent.api';
 import { useAuth } from '../context/AuthContext';
-import { Phone, Clock, User, ArrowDownLeft, ArrowUpRight, Eye, Globe, ChevronLeft, ChevronRight, RefreshCw, Play, FileText, Sparkles, DollarSign, Server, AlertCircle } from 'lucide-react';
+import { Phone, Clock, User, ArrowDownLeft, ArrowUpRight, Eye, Globe, ChevronLeft, ChevronRight, RefreshCw, Play, FileText, Sparkles, Server, AlertCircle } from 'lucide-react';
 import { cn } from '../utils/cn';
 
 const CallLogs = () => {
@@ -105,9 +105,7 @@ const CallLogs = () => {
         return `${minutes}m ${remainingSeconds}s`;
     };
 
-    const formatCurrency = (amount) => {
-        return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 4 }).format(amount || 0);
-    };
+
 
     // Client-side Pagination Logic
     const indexOfLastItem = currentPage * itemsPerPage;
@@ -345,7 +343,7 @@ const CallLogs = () => {
                         {/* Left Column: Stats, Analysis, Recording, Technical Details */}
                         <div className="lg:col-span-7 space-y-6">
                             {/* Top Summary Stats */}
-                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                                 <div className="p-3 bg-gray-50 rounded-lg border border-gray-100">
                                     <p className="text-xs text-gray-500 uppercase font-semibold mb-1">Status</p>
                                     <Badge 
@@ -362,13 +360,6 @@ const CallLogs = () => {
                                     <div className="flex items-center gap-1.5">
                                         <Clock className="w-4 h-4 text-gray-400" />
                                         <span className="font-medium text-gray-900">{formatDuration(selectedCall.duration_ms)}</span>
-                                    </div>
-                                </div>
-                                <div className="p-3 bg-gray-50 rounded-lg border border-gray-100">
-                                    <p className="text-xs text-gray-500 uppercase font-semibold mb-1">Cost</p>
-                                    <div className="flex items-center gap-1.5">
-                                        <DollarSign className="w-4 h-4 text-gray-400" />
-                                        <span className="font-medium text-gray-900">{selectedCall.call_cost?.combined_cost ? formatCurrency(selectedCall.call_cost.combined_cost) : 'N/A'}</span>
                                     </div>
                                 </div>
                                  <div className="p-3 bg-gray-50 rounded-lg border border-gray-100">

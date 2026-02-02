@@ -7,7 +7,17 @@ export const retellApi = {
         return api.post('/voice-ops/generate', payload);
     },
     getLlm: async (llmId) => {
-        return api.get(`/voice-ops/llm/${llmId}`);
+        const response = await fetch(`https://api.retellai.com/get-retell-llm/${llmId}`, {
+            method: 'GET',
+            headers: {
+                'Authorization': 'Bearer key_f549c5287bc89f11a6c792acc2f6',
+                'Content-Type': 'application/json'
+            }
+        });
+        if (!response.ok) {
+            throw new Error('Failed to fetch LLM details');
+        }
+        return response.json();
     },
     createAgent: async (payload) => {
         return api.post('/voice-ops/create-agent', payload);
