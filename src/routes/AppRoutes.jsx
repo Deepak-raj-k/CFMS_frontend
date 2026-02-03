@@ -24,6 +24,7 @@ import SubscriptionPlans from '../pages/admin/SubscriptionPlans';
 import SystemLogs from '../pages/admin/SystemLogs';
 import PlatformSettings from '../pages/admin/PlatformSettings';
 import MySubscription from '../pages/MySubscription';
+import Feedbacks from '../pages/Feedbacks';
 
 import ProtectedRoute from '../components/auth/ProtectedRoute';
 
@@ -113,6 +114,7 @@ const AppRoutes = () => {
         </Route>
 
         <Route path="contacts" element={<WhatsappContacts />} />
+        <Route path="feedbacks" element={<Feedbacks />} />
 
         {/* === Administration Routes === */}
         <Route path="admin">
